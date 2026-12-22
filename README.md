@@ -7,6 +7,27 @@ keys never need typing on a phone.
 Settings are encrypted on the phone and in the browser. The server cannot read them and writes
 nothing to disk.
 
+## Recommended prompt for a coding assistant
+
+Open your app's project in your coding assistant and paste this. The server address is not part of
+it: get that from the server's owner, and give it to the assistant when it asks.
+
+```text
+Add ConfigBridge to this app, so that its settings can be edited on a computer by scanning a QR code.
+
+1. Get the instructions by cloning https://github.com/bwrk85/ConfigBridge-Integration.git into a
+   temporary folder outside this project. If you cannot clone it, read the files from
+   https://raw.githubusercontent.com/bwrk85/ConfigBridge-Integration/main/ starting with INTEGRATE.md.
+   You do not need the repository added to your project settings.
+2. Follow INTEGRATE.md from top to bottom, including its checklist. Tell me which checks you could
+   not run.
+3. Include every setting a user might want to change. If this app already has a web-based settings
+   page, ConfigBridge replaces it: keep every setting it offers, and ask me before removing it.
+4. Ask me for the ConfigBridge server address when you need it. Do not guess it, and do not write it
+   into the code or any file you commit: the app reads it from the QR code.
+5. You do not need to run, change or redeploy the ConfigBridge server.
+```
+
 ## Add ConfigBridge to your app
 
 Start with [INTEGRATE.md](INTEGRATE.md). It is written for people and coding assistants. You need the
