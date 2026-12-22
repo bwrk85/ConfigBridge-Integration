@@ -19,5 +19,6 @@ your settings.
 | Code already used | Another device scanned first. Enter nothing, and start again. |
 | Expired | Press Start again and scan the new code. |
 | Too large | Ask whoever runs the server to raise `MAX_PAYLOAD_KB`. |
+| This app is too old | Update the app. If there is no update, contact its developer. |
 | Too many requests | Wait the time shown, then try again. |
 | HTTPS is needed | Open the site with `https://`. |

@@ -47,7 +47,7 @@ if (!askUser("Send your settings to ${link.host}? Only continue if you are using
 
 val session = ConfigBridgeSession(link)
 securePrefs.put("configbridge", session.save())      // encrypted storage
-session.upload(payload)
+session.upload(payload)                               // also reports app.name and the level, unencrypted
 securePrefs.put("configbridge", session.save())      // now holds the sealed upload
 showCode(session.matchingCode)                        // the web page shows the same 4 digits
 
@@ -64,6 +64,17 @@ securePrefs.remove("configbridge")
 If your app was closed while the user was editing, call `ConfigBridgeSession.restore(saved)` and
 carry on from `awaitChanges`.
 
+The server's owner keeps a usage log. It records each visitor's IP address and, if the app reports
+it, the app's name and integration level. The Kotlin client reports `app.name`; use `upload(payload, reportName = false)`
+to keep it private. Settings are never logged.
+
+**Record the integration level.** Put this comment beside your ConfigBridge code, so it can be
+updated later with [UPDATING.md](UPDATING.md):
+
+```
+ConfigBridge integration level: 2
+```
+
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your
 encryption against [test-vectors/encryption.json](test-vectors/encryption.json). Web apps also need
 the server owner to list their origin in `ALLOWED_ORIGINS`.
@@ -78,6 +89,7 @@ Show the message for each of these. With the Kotlin client they arrive as `Confi
 | `expired` | The code expired. Refresh the page and scan again. |
 | `cancelled` | Cancelled on the web page. |
 | `too_large` | Your settings are too large for this server. |
+| `update_required` | This app is too old to work with this server. Update the app. If there is no update, contact its developer. |
 | `rate_limited`, `address_full`, `server_full` | The server is busy. Try again after `retryAfter` seconds. |
 
 Network failures arrive as a plain `IOException`. `upload()` is safe to call again after one.
@@ -98,3 +110,4 @@ a screen they are using.
 - [ ] Scanning the same code twice shows "already used".
 - [ ] Closing your app during editing, then reopening it, still collects the changes.
 - [ ] No key, token or setting is written to your logs.
+- [ ] The comment with the integration level is in your code.

@@ -4,10 +4,14 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+
+/** The integration level of this client. UPDATING.md says what each level added. */
+const val CONFIGBRIDGE_INTEGRATION_LEVEL = 2
 
 /**
  * A refusal from the server. [code] is one of the codes in docs/protocol.md, such as
- * "already_used", "too_large", "rate_limited", "cancelled" or "expired".
+ * "already_used", "too_large", "rate_limited", "cancelled", "expired" or "update_required".
  */
 class ConfigBridgeException(val code: String, message: String, val retryAfter: Int? = null) : IOException(message)
 
@@ -28,22 +32,40 @@ class ConfigBridgeSession(
     /**
      * Encrypts and sends `{"configbridge":1,"app":…,"form":…,"values":…}`.
      * Safe to call again after a network failure: the same bytes are sent.
+     *
+     * The integration level, and the name in `app.name`, are also sent unencrypted, so the server's
+     * owner can see which apps use it. Pass [reportName] = false to keep the name inside the
+     * encrypted settings only.
+     *
+     * Throws "update_required" if the server needs a newer client than this one.
      */
-    fun upload(payload: JSONObject) {
+    fun upload(payload: JSONObject, reportName: Boolean = true) {
         val body = sealedUpload
             ?: Envelope.seal(link.key, link.sessionId, "settings", payload.toString()).also { sealedUpload = it }
-        val limit = try {
-            JSONObject(request("GET", "info", null, null).orEmpty()).getInt("maxPayloadBytes")
+        val info = try {
+            JSONObject(request("GET", "info", null, null).orEmpty())
         } catch (error: ConfigBridgeException) {
             // Send anyway: only a refused upload can tell the web page why.
             if (error.code != "rate_limited") throw error
             null
         }
+        // A server without levels has no minimum.
+        if (info != null && info.optInt("minimumLevel", 1) > CONFIGBRIDGE_INTEGRATION_LEVEL) {
+            tellPage("update_required")
+            throw ConfigBridgeException(
+                "update_required",
+                "This app is too old to work with this server. Update the app. If there is no update, contact its developer.",
+            )
+        }
+        val limit = info?.getInt("maxPayloadBytes")
         if (limit != null && body.toByteArray(Charsets.UTF_8).size > limit) {
-            cancel("too_large")
+            tellPage("too_large")
             throw ConfigBridgeException("too_large", "Your settings are larger than this server allows.")
         }
-        known { request("PUT", "sessions/${link.sessionId}/settings", body, appToken) }
+        val name = payload.optJSONObject("app")?.optString("name").orEmpty().takeIf { reportName }.orEmpty()
+        val app = if (name.isEmpty()) "" else "&app=" + URLEncoder.encode(name, "UTF-8")
+        val query = "?level=$CONFIGBRIDGE_INTEGRATION_LEVEL$app"
+        known { request("PUT", "sessions/${link.sessionId}/settings$query", body, appToken) }
     }
 
     /** Returns the user's edits, or null if they have not saved yet. */
@@ -79,7 +101,7 @@ class ConfigBridgeSession(
         known { request("POST", "sessions/${link.sessionId}/result/ack", "", appToken) }
     }
 
-    /** [reason] is null, "declined", "too_large" or "unsupported_version". */
+    /** [reason] is null, "declined", "too_large", "unsupported_version" or "update_required". */
     fun cancel(reason: String? = null) {
         val body = JSONObject().apply { if (reason != null) put("reason", reason) }
         request("POST", "sessions/${link.sessionId}/cancel", body.toString(), appToken)
@@ -91,6 +113,14 @@ class ConfigBridgeSession(
         .put("token", appToken)
         .put("upload", sealedUpload)
         .toString()
+
+    /** Ends the session so the page can say why. A failure here must not hide that reason from the app. */
+    private fun tellPage(reason: String) {
+        try {
+            cancel(reason)
+        } catch (_: IOException) {
+        }
+    }
 
     /** A session the server has forgotten has expired. */
     private fun <T> known(call: () -> T): T = try {

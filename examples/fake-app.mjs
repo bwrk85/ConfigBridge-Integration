@@ -35,6 +35,9 @@ async function call(base, method, path, token, body) {
   return response.status === 204 ? null : text;
 }
 
+// The integration level this pretend app is at. See UPDATING.md.
+const LEVEL = 2;
+
 export const examplePayload = {
   configbridge: 1,
   app: { id: 'example.fake', name: 'Example App', version: '1.0' },
@@ -63,7 +66,9 @@ export async function roundTrip(target, payload = examplePayload, log = console.
   }
   const token = Buffer.from(random(32)).toString('base64url');
   const digest = new DataView(await crypto.subtle.digest('SHA-256', encoder.encode(`${id}:${token}`)));
-  await call(base, 'PUT', `sessions/${id}/settings`, token, await seal(key, id, 'settings', payload));
+  const name = payload.app?.name;
+  const query = `?level=${LEVEL}${name ? `&app=${encodeURIComponent(name)}` : ''}`;
+  await call(base, 'PUT', `sessions/${id}/settings${query}`, token, await seal(key, id, 'settings', payload));
   log(`Uploaded. Matching code: ${String(digest.getUint32(0) % 10000).padStart(4, '0')}`);
 
   if (pageToken) {

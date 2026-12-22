@@ -60,20 +60,35 @@ See [form-schema.md](form-schema.md). The result:
 
 | Call | Token | Success |
 | --- | --- | --- |
-| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2}` |
-| `PUT sessions/{id}/settings` | app (this registers it) | 204. Body: the envelope |
+| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2,"minimumLevel":1}` |
+| `PUT sessions/{id}/settings?level={level}&app={name}` | app (this registers it) | 204. Body: the envelope. See below for `level` and `app` |
 | `GET sessions/{id}/result` | app | 200 envelope, or 204 if not saved yet |
 | `POST sessions/{id}/result/ack` | app | 204. The server deletes the result |
 | `POST sessions/{id}/cancel` | app, or none before the upload | 204. Body: `{}` or `{"reason":"declined"}` |
 | `GET /healthz` (from the server root path) | none | 200 `ok` |
 
-Cancel reasons: `declined`, `too_large`, `unsupported_version`. Others are ignored.
+`app` is the app's name, percent-encoded, the same as `app.name` in the payload. It travels
+unencrypted so the server's owner can see in the usage log which apps use the server. The server
+keeps at most 64 characters, drops control characters and never refuses an upload over it. Leave it
+out and everything else works the same. Servers that predate it ignore it.
+
+Cancel reasons: `declined`, `too_large`, `unsupported_version`, `update_required`. Others are ignored.
 
 Check your upload against `maxPayloadBytes` (the size of the encrypted envelope). If it is too large,
 cancel with `too_large` so the page can say why. If `info` itself is rate limited, send the upload anyway:
 only a refused upload can show the reason on the web page.
 
 Poll every `pollSeconds`. Give up after 15 network failures in a row.
+
+## Integration levels
+
+`level` is the level of [UPDATING.md](../UPDATING.md) your client is at, as a whole number. It is sent
+unencrypted. A server takes a missing or unreadable level as 1.
+
+`GET info` gives `minimumLevel`; a server without it has no minimum. If yours is lower, do not upload:
+cancel with `update_required` and tell the user to update the app. A first upload below the minimum
+is refused with 403 `update_required`, and the web page says why. Show the error's `message` to the
+user. If `info` fails because of rate limiting, upload anyway.
 
 ## Retries
 
@@ -102,6 +117,7 @@ Store the result before you acknowledge it. Treat `not_found` after a successful
 | --- | --- | --- |
 | 400 | `bad_request` | Not a version 1 envelope, or the upload was interrupted or too slow |
 | 401 | `unauthorized` | Missing or wrong token |
+| 403 | `update_required` | The app's integration level is below the server's `minimumLevel` |
 | 404 | `not_found` | Unknown session |
 | 409 | `already_used` | Another device uploaded first |
 | 409 | `not_ready` | Wrong phase for this call |
@@ -117,6 +133,8 @@ Browsers may call the app endpoints above only from origins the server owner lis
 
 ## Versions
 
-New optional properties and field types do not change the version; ignore what you do not know. A
-breaking change raises the number in the QR code, the API path, the envelope and the payload. A
-server supports the current and previous versions.
+New optional properties, query parameters and field types do not change the version; ignore what you
+do not know. A change that older apps cannot work with is a critical update: the server raises
+`minimumLevel`, and refuses older apps with `update_required`. A new protocol version raises the number
+in the QR code, the API path, the envelope and the payload, and a server supports the current and
+previous versions.
