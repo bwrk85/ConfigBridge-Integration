@@ -1,0 +1,30 @@
+{
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "sessionId": "AAECAwQFBgcICQoLDA0ODw",
+  "appToken": "__79_Pv6-fj39vX08_Lx8O_u7ezr6uno5-bl5OPi4eA",
+  "matchingCode": "8416",
+  "cases": [
+    {
+      "direction": "settings",
+      "aad": "configbridge:1:AAECAwQFBgcICQoLDA0ODw:settings",
+      "iv": "ZGVmZ2hpamtsbW5v",
+      "plaintext": "{\"configbridge\":1,\"app\":{\"id\":\"com.example\",\"name\":\"Example ☕\",\"version\":\"1.0\"},\"form\":{\"sections\":[]},\"values\":{\"server\":{\"apiKey\":\"abc123\"}}}",
+      "envelope": {
+        "v": 1,
+        "iv": "ZGVmZ2hpamtsbW5v",
+        "data": "Mzm9CRePP/lcEDaMvQBIx3PuJGv7HNFI3PPFLNmZhyv7hG6lNHP2dJGWWhPfLKuifnmixWUyIEWKncn2DRkwqCSurWukOFJq5U3XYSCkAcQZVD1SyLfg5OWKFLcecDo44R/hXFEW5QOf2KikznjdmwAR+z2yHMtC1wuxi6GWabdb1P3RSwhgSqsqZze6oiH/680VBKlK3mFbpJL5t+mNZlQ="
+      }
+    },
+    {
+      "direction": "result",
+      "aad": "configbridge:1:AAECAwQFBgcICQoLDA0ODw:result",
+      "iv": "yMnKy8zNzs/Q0dLT",
+      "plaintext": "{\"configbridge\":1,\"changes\":[{\"path\":\"/server/apiKey\",\"op\":\"set\",\"value\":\"xyz789\"}]}",
+      "envelope": {
+        "v": 1,
+        "iv": "yMnKy8zNzs/Q0dLT",
+        "data": "aloCtOiqkkcWTnbaeWPJLtGrzstsCsZDiNoZ24HqiZmt+EKEqD0F2VeNMsLCOGCQtvp+waYh1X9rOny30jczHurd0iVJOEfjtsMrEZ2oie4mGMhVilZAQgR+zPpis2R5WjbHUA=="
+      }
+    }
+  ]
+}

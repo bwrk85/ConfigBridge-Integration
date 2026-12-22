@@ -1,0 +1,92 @@
+// A pretend app for trying a ConfigBridge server without a phone. Needs Node 22 or newer.
+//
+//   node fake-app.mjs https://your-server/            full round trip, playing the web page too
+//   node fake-app.mjs "<QR link>" [payload.json]      play the app against an open web page
+//
+// In the browser console, document.querySelector('#qr').dataset.link gives the QR link.
+import { readFile } from 'node:fs/promises';
+
+const encoder = new TextEncoder();
+const b64 = (bytes) => Buffer.from(bytes).toString('base64');
+const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+async function cipher(mode, key, sessionId, direction, iv, data) {
+  const algorithm = { name: 'AES-GCM', iv, additionalData: encoder.encode(`configbridge:1:${sessionId}:${direction}`) };
+  const imported = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, [mode]);
+  return new Uint8Array(await crypto.subtle[mode](algorithm, imported, data));
+}
+const seal = async (key, id, direction, value) => {
+  const iv = random(12);
+  const data = await cipher('encrypt', key, id, direction, iv, encoder.encode(JSON.stringify(value)));
+  return JSON.stringify({ v: 1, iv: b64(iv), data: b64(data) });
+};
+const open = async (key, id, direction, envelope) => {
+  const { iv, data } = JSON.parse(envelope);
+  const plain = await cipher('decrypt', key, id, direction, Buffer.from(iv, 'base64'), Buffer.from(data, 'base64'));
+  return JSON.parse(new TextDecoder().decode(plain));
+};
+
+async function call(base, method, path, token, body) {
+  const response = await fetch(new URL(`api/v1/${path}`, base), {
+    method, body, redirect: 'error', headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${text}`);
+  return response.status === 204 ? null : text;
+}
+
+export const examplePayload = {
+  configbridge: 1,
+  app: { id: 'example.fake', name: 'Example App', version: '1.0' },
+  form: { sections: [{ title: 'Services', groups: [{
+    title: 'Example Server', collapsible: true, toggle: '/service/enabled',
+    fields: [
+      { path: '/service/url', type: 'text', label: 'Address', placeholder: 'http://192.168.1.10:8080' },
+      { path: '/service/apiKey', type: 'secret', label: 'API key' },
+    ],
+  }] }] },
+  values: { service: { enabled: false, url: '', apiKey: '' } },
+};
+
+export async function roundTrip(target, payload = examplePayload, log = console.log) {
+  const url = new URL(target);
+  const params = new URLSearchParams(url.hash.slice(1));
+  url.hash = '';
+  const base = new URL('./', url);
+  let id = params.get('s');
+  let key = id && new Uint8Array(Buffer.from(params.get('k'), 'base64url'));
+  let pageToken;
+  if (!id) {
+    const created = JSON.parse(await call(base, 'POST', 'sessions'));
+    ({ id, pageToken } = created);
+    key = random(32);
+  }
+  const token = Buffer.from(random(32)).toString('base64url');
+  const digest = new DataView(await crypto.subtle.digest('SHA-256', encoder.encode(`${id}:${token}`)));
+  await call(base, 'PUT', `sessions/${id}/settings`, token, await seal(key, id, 'settings', payload));
+  log(`Uploaded. Matching code: ${String(digest.getUint32(0) % 10000).padStart(4, '0')}`);
+
+  if (pageToken) {
+    await open(key, id, 'settings', await call(base, 'GET', `sessions/${id}/settings`, pageToken));
+    const changes = [{ path: '/service/apiKey', op: 'set', value: 'from-the-page' }];
+    await call(base, 'PUT', `sessions/${id}/result`, pageToken, await seal(key, id, 'result', { configbridge: 1, changes }));
+  } else log('Edit the settings on the web page and press Save.');
+
+  let envelope;
+  while (!(envelope = await call(base, 'GET', `sessions/${id}/result`, token))) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  const result = await open(key, id, 'result', envelope);
+  await call(base, 'POST', `sessions/${id}/result/ack`, token);
+  log(`Changes received: ${JSON.stringify(result.changes, null, 2)}`);
+  return result.changes;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [target, file] = process.argv.slice(2);
+  if (!target) {
+    console.error('Usage: node fake-app.mjs <server address or QR link> [payload.json]');
+    process.exit(2);
+  }
+  await roundTrip(target, file ? JSON.parse(await readFile(file, 'utf8')) : examplePayload);
+}

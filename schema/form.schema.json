@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConfigBridge upload payload, version 1",
+  "type": "object",
+  "required": ["configbridge", "app", "form", "values"],
+  "properties": {
+    "configbridge": { "const": 1 },
+    "app": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "id": { "type": "string" }, "name": { "$ref": "#/$defs/text" }, "version": { "type": "string" } }
+    },
+    "form": {
+      "type": "object",
+      "required": ["sections"],
+      "properties": { "sections": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/section" } } }
+    },
+    "values": { "type": "object" }
+  },
+  "$defs": {
+    "text": { "type": "string", "maxLength": 2000 },
+    "path": { "type": "string", "maxLength": 500, "pattern": "^/" },
+    "section": {
+      "type": "object",
+      "required": ["groups"],
+      "properties": { "title": { "$ref": "#/$defs/text" }, "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } } }
+    },
+    "group": {
+      "type": "object",
+      "required": ["fields"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "collapsible": { "type": "boolean" },
+        "toggle": { "$ref": "#/$defs/path" },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+      }
+    },
+    "field": {
+      "type": "object",
+      "required": ["path", "type", "label"],
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "type": { "type": "string" },
+        "label": { "$ref": "#/$defs/text" },
+        "hint": { "$ref": "#/$defs/text" },
+        "placeholder": { "$ref": "#/$defs/text" },
+        "maxLength": { "type": "integer", "minimum": 0 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "step": { "type": "number", "exclusiveMinimum": 0 },
+        "options": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "properties": { "value": { "type": ["string", "number", "boolean"] }, "label": { "$ref": "#/$defs/text" } }
+          }
+        }
+      },
+      "if": { "properties": { "type": { "const": "select" } } },
+      "then": { "required": ["options"] }
+    }
+  }
+}
