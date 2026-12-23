@@ -36,7 +36,7 @@ async function call(base, method, path, token, body) {
 }
 
 // The integration level this pretend app is at. See UPDATING.md.
-const LEVEL = 2;
+const LEVEL = 3;
 
 export const examplePayload = {
   configbridge: 1,

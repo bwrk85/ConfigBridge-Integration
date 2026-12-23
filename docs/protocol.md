@@ -41,10 +41,10 @@ Additional authenticated data: `configbridge:1:{sessionId}:{direction}`, where `
 The upload, before encryption:
 
 ```json
-{ "configbridge": 1, "app": { "id": "…", "name": "…", "version": "…" }, "form": { }, "values": { } }
+{ "configbridge": 1, "app": { "id": "…", "name": "…", "version": "…" }, "form": { }, "values": { }, "theme": { } }
 ```
 
-See [form-schema.md](form-schema.md). The result:
+`theme` is optional. See [form-schema.md](form-schema.md). The result:
 
 ```json
 { "configbridge": 1, "changes": [

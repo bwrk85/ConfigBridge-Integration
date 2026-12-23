@@ -36,7 +36,38 @@ The name and level are sent unencrypted. If your app's privacy notes say what le
 the name. To keep it private, use `upload(payload, reportName = false)` or leave `app` out. Send the
 level either way.
 
+### Level 3: choose how each setting looks, and match your app's colours
+
+The page can now show switches, radio buttons, groups of tick boxes, date and time boxes, sliders,
+colour pickers, large text boxes and your app's colours and fonts.
+
+**Raising the number is not enough: apply these to the app's existing form.**
+
+These show only on a server **newer than version 0.0.6**. You do not update the server, but ask its
+owner which version it runs before testing: an older one shows the plain controls and standard colours.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge), as for level 2. Your own
+   client: send `level=3`.
+2. **Controls.** Go through **every** setting in your form and change it to the control that matches
+   the app's own screen, using [the table in INTEGRATE.md](INTEGRATE.md#choose-a-control-for-every-setting).
+   Keep every `path`. How the app **stores** a value does not change, but the form's `type` and the
+   value you upload may: convert when building the form and convert back when applying changes. For
+   example, a date stored as a number is sent as `"type": "text"` with `YYYY-MM-DD`, and an Android
+   colour integer as `#rrggbb` (restore its transparency yourself, and check what was typed). Ticked
+   boxes always come back as text, even if the option values are numbers. Remove any `placeholder`
+   from date and time boxes: the page writes its own.
+3. **Dates and times.** For each, send `YYYY-MM-DD` or `HH:MM`, set `dateFormat` or `timeFormat` to
+   what the app shows, and convert the returned value back to how the app stores it. Keep checking
+   what comes back: an older server accepts any text.
+4. **Theme.** Add `theme` from the app's own colours and font, as in
+   [Match your app's look](INTEGRATE.md#match-your-apps-look). Include dark colours if the app has them.
+5. **Tell the app's owner** which control you chose for each setting, the date format, and where the
+   theme colours came from.
+
+An older server ignores all of this and shows the plain controls.
+
 ## 3. Record the new level and check
 
-Write `ConfigBridge integration level: 2` in a comment beside your ConfigBridge code. Then run the
+Write `ConfigBridge integration level: 3` in a comment beside your ConfigBridge code. Then run the
 checklist at the end of [INTEGRATE.md](INTEGRATE.md#checklist).

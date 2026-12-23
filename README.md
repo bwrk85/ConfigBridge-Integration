@@ -26,6 +26,8 @@ Add ConfigBridge to this app, so that its settings can be edited on a computer b
 4. Ask me for the ConfigBridge server address when you need it. Do not guess it, and do not write it
    into the code or any file you commit: the app reads it from the QR code.
 5. You do not need to run, change or redeploy the ConfigBridge server.
+6. Make the page suit this app: choose the control that matches each setting, use the app's date
+   format, and theme it with the app's own colours and font. Tell me what you chose.
 ```
 
 ## Already added? Update to the latest patch
@@ -41,7 +43,8 @@ Update this app to the latest ConfigBridge patch.
    You do not need the repository added to your project settings.
 2. Follow UPDATING.md from top to bottom. Tell me which checks you could not run, and whether any
    update you applied is marked critical, so that I release a new version of the app.
-3. Keep every setting and behaviour the app already has.
+3. Keep every setting and behaviour the app already has. Where an update adds ways to display
+   settings, apply them to this app's existing settings, and tell me what you chose.
 4. You do not need to run, change or redeploy the ConfigBridge server.
 ```
 

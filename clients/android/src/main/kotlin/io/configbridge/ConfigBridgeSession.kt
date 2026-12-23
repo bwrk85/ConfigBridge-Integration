@@ -7,7 +7,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** The integration level of this client. UPDATING.md says what each level added. */
-const val CONFIGBRIDGE_INTEGRATION_LEVEL = 2
+const val CONFIGBRIDGE_INTEGRATION_LEVEL = 3
 
 /**
  * A refusal from the server. [code] is one of the codes in docs/protocol.md, such as
@@ -30,7 +30,7 @@ class ConfigBridgeSession(
     val matchingCode: String get() = Envelope.matchingCode(link.sessionId, appToken)
 
     /**
-     * Encrypts and sends `{"configbridge":1,"app":…,"form":…,"values":…}`.
+     * Encrypts and sends `{"configbridge":1,"app":…,"form":…,"values":…,"theme":…}` (theme is optional).
      * Safe to call again after a network failure: the same bytes are sent.
      *
      * The integration level, and the name in `app.name`, are also sent unencrypted, so the server's

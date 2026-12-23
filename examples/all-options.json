@@ -1,0 +1,39 @@
+{
+  "configbridge": 1,
+  "app": { "id": "com.example.app", "name": "Example App", "version": "2.0" },
+  "theme": {
+    "light": { "background": "#f3f7f4", "surface": "#ffffff", "text": "#12231a", "mutedText": "#4d6356", "border": "#cfdcd4", "accent": "#17643c", "accentText": "#ffffff" },
+    "dark": { "background": "#0e1612", "surface": "#17231c", "text": "#e6f1ea", "mutedText": "#9db3a6", "border": "#2c3d33", "accent": "#6fd39b", "accentText": "#06210f" },
+    "font": ["Segoe UI", "Roboto", "sans-serif"],
+    "headingFont": ["Georgia", "serif"],
+    "fontSize": 16,
+    "cornerRadius": 10
+  },
+  "form": { "sections": [ { "title": "Every option", "groups": [
+    { "title": "Example Server", "collapsible": true, "open": true, "toggle": "/server/enabled", "fields": [
+      { "path": "/server/name", "type": "text", "label": "Name" },
+      { "path": "/server/url", "type": "text", "display": "url", "label": "Address", "placeholder": "http://192.168.1.10:8080" },
+      { "path": "/server/password", "type": "secret", "label": "Password" },
+      { "path": "/server/secure", "type": "checkbox", "display": "toggle", "label": "Use a secure connection" },
+      { "path": "/server/remember", "type": "checkbox", "label": "Remember me" },
+      { "path": "/server/quality", "type": "select", "display": "radio", "label": "Quality", "options": [ { "value": "low", "label": "Low" }, { "value": "high", "label": "High" } ] },
+      { "path": "/server/region", "type": "select", "label": "Region", "options": [ { "value": 1, "label": "North" }, { "value": 2, "label": "South" } ] },
+      { "path": "/server/alerts", "type": "lines", "display": "checkboxes", "label": "Alerts", "options": [ { "value": "email", "label": "Email" }, { "value": "push", "label": "Push" } ] },
+      { "path": "/server/hosts", "type": "lines", "label": "Other addresses" }
+    ] },
+    { "title": "Schedule and look", "collapsible": true, "fields": [
+      { "path": "/plan/start", "type": "text", "display": "date", "dateFormat": "DD/MM/YYYY", "label": "Start date" },
+      { "path": "/plan/time", "type": "text", "display": "time", "timeFormat": "12h", "label": "Daily run" },
+      { "path": "/plan/volume", "type": "number", "display": "slider", "min": 0, "max": 100, "step": 5, "label": "Volume" },
+      { "path": "/plan/retries", "type": "number", "min": 0, "max": 10, "step": 1, "label": "Retries" },
+      { "path": "/plan/colour", "type": "text", "display": "color", "label": "Tile colour" },
+      { "path": "/plan/contact", "type": "text", "display": "email", "label": "Contact email" },
+      { "path": "/plan/phone", "type": "text", "display": "phone", "label": "Contact number" },
+      { "path": "/plan/notes", "type": "text", "display": "multiline", "label": "Notes" }
+    ] }
+  ] } ] },
+  "values": {
+    "server": { "enabled": true, "name": "Home", "url": "http://192.168.1.10:8080", "password": "example", "secure": true, "remember": false, "quality": "high", "region": 1, "alerts": ["push"], "hosts": [] },
+    "plan": { "start": "2027-03-05", "time": "21:30", "volume": 40, "retries": 3, "colour": "#17643c", "contact": "", "phone": "", "notes": "First line\nSecond line" }
+  }
+}

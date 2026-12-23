@@ -33,6 +33,83 @@ Build this object each time. The full rules are in [docs/form-schema.md](docs/fo
 Include every setting a user might want to change. Use `secret` for keys and passwords. Send only
 values the form shows: anything else leaves your phone for no reason.
 
+### Choose a control for every setting
+
+Make the page work like your app's own settings screen. Go through each setting and set `type` and,
+where it helps, `display` as listed in [docs/form-schema.md](docs/form-schema.md):
+
+| If in your app it is | Send |
+| --- | --- |
+| A switch | `checkbox` with `"display": "toggle"` |
+| A tick box | `checkbox` |
+| A few choices shown together | `select` with `"display": "radio"` |
+| A drop-down, or many choices | `select` |
+| Several choices at once | `lines` with `"display": "checkboxes"` |
+| A password, token or key | `secret` |
+| A date | `text` with `"display": "date"` and a `dateFormat` |
+| A time | `text` with `"display": "time"` and a `timeFormat` |
+| A slider | `number` with `"display": "slider"`, `min` and `max` |
+| Long text | `text` with `"display": "multiline"` |
+| A colour, email, web address or phone number | `text` with that `display` |
+
+Put related settings in groups, and use `"collapsible": true` where your app has sections that open
+and close, or where the page would otherwise be long.
+
+**Dates.** Send the value as `YYYY-MM-DD` and set `dateFormat` to what your app shows, such as
+`DD/MM/YYYY`. Convert the returned value back to how you store it.
+
+### Match your app's look
+
+Add `theme` to the payload, using the colours and font your app already defines. Take them from its
+theme files or stylesheet; do not invent them. Anything left out keeps the standard look. See
+[Theme](docs/form-schema.md#theme) for the rules.
+
+**Read each set of colours from its own mode**, not from whichever mode the app is in now: day
+colours go in `light` and night colours in `dark`. An app that only has a dark look sends only `dark`.
+**Send all seven colours** in each set. Any you leave out come from the standard page, and the mix can
+fail the contrast rules, which drops the whole set.
+
+A web app can read its CSS. Call this once with each of its stylesheet's light and dark values in force
+(for example, on an element that carries the theme's class):
+
+```js
+function colours(element) {
+  const css = getComputedStyle(element);
+  const colour = (name) => css.getPropertyValue(name).trim();   // must be #rgb or #rrggbb
+  return {
+    background: colour('--page'), surface: colour('--card'), border: colour('--border'),
+    text: colour('--text'), mutedText: colour('--muted'),
+    accent: colour('--brand'), accentText: colour('--brand-text'),
+  };
+}
+payload.theme = { light: colours(lightElement), dark: colours(darkElement), font: ['Inter', 'sans-serif'] };
+```
+
+`--page` and the other names stand for your own. An Android app can read day and night resources,
+whichever the phone is using:
+
+```kotlin
+fun colours(context: Context, night: Int): JSONObject {
+    val config = Configuration(context.resources.configuration)
+    config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+    val themed = context.createConfigurationContext(config)
+    fun hex(id: Int) = "#%06X".format(themed.getColor(id) and 0xFFFFFF)
+    return JSONObject()
+        .put("background", hex(R.color.background)).put("surface", hex(R.color.surface))
+        .put("border", hex(R.color.outline)).put("text", hex(R.color.on_surface))
+        .put("mutedText", hex(R.color.on_surface_variant))
+        .put("accent", hex(R.color.primary)).put("accentText", hex(R.color.on_primary))
+}
+
+payload.put("theme", JSONObject()
+    .put("light", colours(context, Configuration.UI_MODE_NIGHT_NO))
+    .put("dark", colours(context, Configuration.UI_MODE_NIGHT_YES)))
+```
+
+If the colours are defined in code (Jetpack Compose), take them from the light and dark colour schemes.
+
+[examples/all-options.json](examples/all-options.json) is a complete payload using every option.
+
 ## Step 2: add the client
 
 **Android (Kotlin, minimum SDK 26).** Copy
@@ -72,7 +149,7 @@ to keep it private. Settings are never logged.
 updated later with [UPDATING.md](UPDATING.md):
 
 ```
-ConfigBridge integration level: 2
+ConfigBridge integration level: 3
 ```
 
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your
@@ -104,6 +181,9 @@ a screen they are using.
 - [ ] Check your form without a phone: save your payload as `payload.json`, open the website, then run
       `node examples/fake-app.mjs "<QR link>" payload.json`.
 - [ ] Scan, edit every field type you use, save and confirm the values arrive.
+- [ ] Every setting uses the control that matches your app, and dates show in your app's format.
+- [ ] The page has your app's colours, in light and dark. If it looks standard, first check that the
+      server is newer than version 0.0.6, then the contrast rules.
 - [ ] A setting you did not edit is unchanged afterwards.
 - [ ] Declining on the phone shows "declined" on the page.
 - [ ] Pressing Cancel on the page shows a message in your app.

@@ -3,28 +3,105 @@
 The machine-readable version is [schema/form.schema.json](../schema/form.schema.json).
 
 ```
+payload.theme?          → { light?, dark?, font?, headingFont?, fontSize?, cornerRadius? }
 payload.form.sections[] → { title?, groups[] }
-group   → { title?, collapsible?, toggle?, fields[] }
-field   → { path, type, label, hint?, placeholder?, default?, maxLength?, options?, min?, max?, step? }
+group   → { title?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
+field   → { path, type, label, hint?, placeholder?, default?, maxLength?, options?, min?, max?, step?,
+            display?, dateFormat?, timeFormat?, weekStart? }
 ```
 
 `path` and `toggle` are JSON Pointers into `values`. Each may be used once. `toggle` points at a
 true/false value and draws an On/Off switch on the group.
 
-| Type | Value | Notes |
-| --- | --- | --- |
-| `text` | string | |
-| `secret` | string | Hidden, with a Show button |
-| `checkbox` | true or false | |
-| `select` | string, number or true/false | Needs `options: [{ "value": …, "label": "…" }]` |
-| `number` | number | `min`, `max`, `step` |
-| `lines` | list of strings | One per line |
+`type` says what the value is. `display` only says how to show it, so a server that does not know a
+`display` still lets the user edit the setting with the plain control.
+[examples/all-options.json](../examples/all-options.json) uses every option below.
+
+| You want | `type` | `display` | Value | Notes |
+| --- | --- | --- | --- | --- |
+| Text box | `text` | | string | |
+| Large text box | `text` | `multiline` | string | Keeps line breaks |
+| Password or key | `secret` | | string | Hidden, with Show and Hide |
+| Date with a date picker | `text` | `date` | `YYYY-MM-DD` | `dateFormat`, `weekStart` |
+| Time | `text` | `time` | `HH:MM`, 24 hour | `timeFormat`: `24h` (default) or `12h` |
+| Colour with a picker | `text` | `color` | `#rrggbb` | |
+| Email, web address, phone number | `text` | `email`, `url`, `phone` | string | Suits the keyboard. Not checked |
+| Checkbox | `checkbox` | | true or false | |
+| Toggle switch | `checkbox` | `toggle` | true or false | |
+| Drop-down menu | `select` | | string, number or true/false | `options: [{ "value": …, "label": "…" }]` |
+| Radio buttons | `select` | `radio` | as above | Up to 20 options, then a menu |
+| Number box | `number` | | number | `min`, `max`, `step` |
+| Slider | `number` | `slider` | number | Needs `min` and `max` |
+| List, one per line | `lines` | | list of strings | |
+| Several tick boxes | `lines` | `checkboxes` | list of strings | `options` as for `select`, but values come back as text |
+
+### Groups
+
+`collapsible: true` makes a group a menu that opens and closes. It starts closed unless `open` is
+true. A group `toggle` is drawn as a switch; `toggleDisplay: "checkbox"` draws a tick box instead.
+
+### Dates
+
+The value is always `YYYY-MM-DD`. `dateFormat` is only how the page shows it and accepts typing. Use
+the order your app and its users expect, from these parts, with one each of day, month and year, and
+space, `/`, `-`, `.` or `,` between them:
+
+| Part | Shows | | Part | Shows |
+| --- | --- | --- | --- | --- |
+| `D` | 5 | | `MMM` | Mar |
+| `DD` | 05 | | `MMMM` | March |
+| `M` | 3 | | `YYYY` | 2027 |
+| `MM` | 03 | | | |
+
+Examples: `DD/MM/YYYY`, `MM/DD/YYYY`, `YYYY-MM-DD`, `D MMM YYYY`. The default, also used for a format
+that breaks these rules, is `D MMMM YYYY`. Month names are English. `weekStart` is `monday` (default)
+or `sunday`.
+
+If your app stores timestamps or another form, convert to `YYYY-MM-DD` when building the form and back
+when applying changes. A value that is not a date is shown as it is and left alone unless edited.
+Clearing a date or time returns `""`. A date or time box ignores `placeholder` and shows an example
+of its own format. In a `12h` box, an hour from 1 to 12 must be typed with am or pm.
+
+### Theme
+
+Give the page your app's look with `theme`, at the top level of the payload. Every part is optional;
+what you leave out looks as it normally does. Leave out `theme` for the standard page.
+
+| Key | What it colours or sets | Matching CSS you might have | Android (Material 3) |
+| --- | --- | --- | --- |
+| `background` | The page | `body { background }` | `background` |
+| `surface` | Cards and boxes | card background | `surface` |
+| `text` | Text | `body { color }` | `onSurface` |
+| `mutedText` | Hints | secondary text colour | `onSurfaceVariant` |
+| `border` | Lines round cards and boxes | border colour | `outlineVariant` |
+| `accent` | Buttons, switches, ticks | primary or link colour | `primary` |
+| `accentText` | Text on a button | primary button text | `onPrimary` |
+| `font`, `headingFont` | Text and headings | `font-family` | font family name |
+| `fontSize` | Base size in pixels, 14 to 20 | `body { font-size }` | |
+| `cornerRadius` | Rounded corners, 0 to 24 | `border-radius` | corner size |
+
+Colours go in `light` and `dark`, matching the browser's setting. If your app has one look, give that
+one set (`dark` for a dark app) and include `background` and `surface`: it is then used in both.
+
+Rules, so that the page always stays readable:
+
+- Colours are `#RGB` or `#RRGGBB`. CSS functions, names and transparency are not accepted.
+- `text`, `mutedText` and `accent` need a contrast of at least 4.5:1 against both `background` and
+  `surface`, and `accentText` against `accent`. A colour set that fails, after your colours are
+  combined with the standard ones, is not used at all.
+- Fonts are names, in order of preference, of fonts installed on the **computer**, not the phone.
+  Nothing is downloaded. Use letters, digits, spaces and hyphens.
+- The page does not accept CSS. The matching code, warnings, Save and Cancel keep their own font.
+
 
 ## Rules
 
 - A default is shown when a value is missing. It is returned only if the user changes the field.
 - Only changed fields are returned. Clearing text returns `""`; clearing a number returns a `remove`.
-- A select keeps a current value that is not among its options.
+- A select keeps a current value that is not among its options, and tick boxes keep list entries that
+  are not among theirs.
+- A server older than these options ignores `display` and `theme`: a date is then a plain text box,
+  so check what comes back.
 - An unknown type shows its label only and is left unchanged.
 - All text is shown as plain text.
 - `min`, `max`, `step` and `maxLength` guide the browser. **Your app must still check every value.**
