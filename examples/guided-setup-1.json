@@ -1,0 +1,65 @@
+{
+  "configbridge": 1,
+  "app": {
+    "id": "com.example.app",
+    "name": "Example App",
+    "version": "1.0"
+  },
+  "flow": {
+    "more": true,
+    "title": "Step 1 of 2: Create a token"
+  },
+  "form": {
+    "sections": [
+      {
+        "groups": [
+          {
+            "title": "Example Server",
+            "instructions": "1. Open the admin page.\n2. Choose Tokens, then New token.\n3. Name it with the text below.\n4. Paste the new token here.",
+            "links": [
+              {
+                "label": "Open the admin page",
+                "url": "http://192.168.1.10:8080/admin"
+              }
+            ],
+            "fields": [
+              {
+                "path": "/service/tokenName",
+                "type": "text",
+                "label": "Token name",
+                "readOnly": true
+              },
+              {
+                "path": "/service/apiKey",
+                "type": "secret",
+                "label": "New token",
+                "required": true
+              },
+              {
+                "path": "/service/port",
+                "type": "text",
+                "label": "Port",
+                "format": "port",
+                "required": true
+              },
+              {
+                "path": "/done",
+                "type": "checkbox",
+                "label": "I have saved the token",
+                "required": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "values": {
+    "service": {
+      "tokenName": "example-app",
+      "apiKey": "",
+      "port": "8080"
+    },
+    "done": false
+  }
+}

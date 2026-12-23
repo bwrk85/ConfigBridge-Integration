@@ -25,6 +25,28 @@
         "iv": "yMnKy8zNzs/Q0dLT",
         "data": "aloCtOiqkkcWTnbaeWPJLtGrzstsCsZDiNoZ24HqiZmt+EKEqD0F2VeNMsLCOGCQtvp+waYh1X9rOny30jczHurd0iVJOEfjtsMrEZ2oie4mGMhVilZAQgR+zPpis2R5WjbHUA=="
       }
+    },
+    {
+      "direction": "settings:2",
+      "aad": "configbridge:1:AAECAwQFBgcICQoLDA0ODw:settings:2",
+      "iv": "MjM0NTY3ODk6Ozw9",
+      "plaintext": "{\"configbridge\":1,\"app\":{\"name\":\"Example\"},\"form\":{\"sections\":[]},\"values\":{}}",
+      "envelope": {
+        "v": 1,
+        "iv": "MjM0NTY3ODk6Ozw9",
+        "data": "vXmMr6ta6IQPdYPiPIjdwlefOeD5PYXRqjhl+dpWuUgBRbIqepNry7NxVv3CCZGA3c6cz6GpM0HzNN8hbR7VfLeY+IhHB4lGqnB1TulpKrrTOh//lAbMocKESpacJQ=="
+      }
+    },
+    {
+      "direction": "result:2",
+      "aad": "configbridge:1:AAECAwQFBgcICQoLDA0ODw:result:2",
+      "iv": "lpeYmZqbnJ2en6Ch",
+      "plaintext": "{\"configbridge\":1,\"changes\":[]}",
+      "envelope": {
+        "v": 1,
+        "iv": "lpeYmZqbnJ2en6Ch",
+        "data": "d5X2Il7fhoPjY/d3NMc0V1v+AABwPjJKOT6d/pcOfWQArjrpa3AzGJYOrh34bCo="
+      }
     }
   ]
 }

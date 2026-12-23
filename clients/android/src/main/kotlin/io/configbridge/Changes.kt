@@ -29,6 +29,27 @@ fun formPaths(form: JSONObject): Set<String> = buildSet {
 }
 
 /**
+ * [changes] without any to a setting your form marked `readOnly`. A server older than guided setup
+ * shows those as editable, so pass changes through this before [applyChanges].
+ */
+fun withoutReadOnly(changes: List<Change>, form: JSONObject): List<Change> {
+    val fixed = buildSet {
+        val sections = form.getJSONArray("sections")
+        for (s in 0 until sections.length()) {
+            val groups = sections.getJSONObject(s).getJSONArray("groups")
+            for (g in 0 until groups.length()) {
+                val fields = groups.getJSONObject(g).getJSONArray("fields")
+                for (f in 0 until fields.length()) {
+                    val field = fields.getJSONObject(f)
+                    if (field.optBoolean("readOnly")) add(field.getString("path"))
+                }
+            }
+        }
+    }
+    return changes.filterNot { it.path in fixed }
+}
+
+/**
  * Returns a copy of [settings] with the edits applied. Throws, changing nothing, if an edit
  * names a path that was not in your form. Check each value's type before you use it.
  */

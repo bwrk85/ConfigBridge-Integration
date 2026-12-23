@@ -67,7 +67,22 @@ owner which version it runs before testing: an older one shows the plain control
 
 An older server ignores all of this and shows the plain controls.
 
+### Level 4: guided, multi-step setup
+
+The page can now show instructions, links and values to copy, check required fields and formats, and
+take several forms in one session. An app that only lets the user edit its settings needs nothing
+here beyond the new client and level.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Saved sessions from level 3
+   restore unchanged. Your own client: send `level=4`, and for several steps follow
+   [docs/protocol.md](docs/protocol.md#several-steps).
+2. **Only if your app has a setup with manual steps**, build it as in
+   [INTEGRATE.md](INTEGRATE.md#guided-multi-step-setup). Check `maxSteps` first: a server without it
+   ignores the instructions and checks.
+3. **Keep checking what comes back**, and ignore changes to read-only paths.
+
 ## 3. Record the new level and check
 
-Write `ConfigBridge integration level: 3` in a comment beside your ConfigBridge code. Then run the
+Write `ConfigBridge integration level: 4` in a comment beside your ConfigBridge code. Then run the
 checklist at the end of [INTEGRATE.md](INTEGRATE.md#checklist).

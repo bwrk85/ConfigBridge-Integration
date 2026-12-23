@@ -1,7 +1,9 @@
 // A pretend app for trying a ConfigBridge server without a phone. Needs Node 22 or newer.
 //
 //   node fake-app.mjs https://your-server/            full round trip, playing the web page too
-//   node fake-app.mjs "<QR link>" [payload.json]      play the app against an open web page
+//   node fake-app.mjs "<QR link>" [payload.json …]    play the app against an open web page
+//
+// Several payload files are the steps of a guided setup: guided-setup-1.json guided-setup-2.json
 //
 // In the browser console, document.querySelector('#qr').dataset.link gives the QR link.
 import { readFile } from 'node:fs/promises';
@@ -36,7 +38,7 @@ async function call(base, method, path, token, body) {
 }
 
 // The integration level this pretend app is at. See UPDATING.md.
-const LEVEL = 3;
+const LEVEL = 4;
 
 export const examplePayload = {
   configbridge: 1,
@@ -51,11 +53,18 @@ export const examplePayload = {
   values: { service: { enabled: false, url: '', apiKey: '' } },
 };
 
-export async function roundTrip(target, payload = examplePayload, log = console.log) {
+/** @param {object|object[]} payloads one form, or one for each step of a guided setup */
+export async function roundTrip(target, payloads = examplePayload, log = console.log) {
+  const steps = [payloads].flat();
   const url = new URL(target);
   const params = new URLSearchParams(url.hash.slice(1));
   url.hash = '';
   const base = new URL('./', url);
+  if (steps.length > 1) {
+    // A server without guided setup would ignore what the steps rely on.
+    const { maxSteps = 1 } = JSON.parse(await call(base, 'GET', 'info'));
+    if (steps.length > maxSteps) throw new Error(`This server takes ${maxSteps} step(s), not ${steps.length}.`);
+  }
   let id = params.get('s');
   let key = id && new Uint8Array(Buffer.from(params.get('k'), 'base64url'));
   let pageToken;
@@ -66,32 +75,45 @@ export async function roundTrip(target, payload = examplePayload, log = console.
   }
   const token = Buffer.from(random(32)).toString('base64url');
   const digest = new DataView(await crypto.subtle.digest('SHA-256', encoder.encode(`${id}:${token}`)));
-  const name = payload.app?.name;
-  const query = `?level=${LEVEL}${name ? `&app=${encodeURIComponent(name)}` : ''}`;
-  await call(base, 'PUT', `sessions/${id}/settings${query}`, token, await seal(key, id, 'settings', payload));
-  log(`Uploaded. Matching code: ${String(digest.getUint32(0) % 10000).padStart(4, '0')}`);
+  const changes = [];
 
-  if (pageToken) {
-    await open(key, id, 'settings', await call(base, 'GET', `sessions/${id}/settings`, pageToken));
-    const changes = [{ path: '/service/apiKey', op: 'set', value: 'from-the-page' }];
-    await call(base, 'PUT', `sessions/${id}/result`, pageToken, await seal(key, id, 'result', { configbridge: 1, changes }));
-  } else log('Edit the settings on the web page and press Save.');
+  for (const [index, payload] of steps.entries()) {
+    const step = index + 1;
+    // The first step is as it always was. Later ones name the step in the address and in the encryption.
+    const bound = (direction) => (step > 1 ? `${direction}:${step}` : direction);
+    const stepQuery = step > 1 ? `&step=${step}` : '';
+    const name = payload.app?.name;
+    const query = `?level=${LEVEL}${name ? `&app=${encodeURIComponent(name)}` : ''}${stepQuery}`;
+    await call(base, 'PUT', `sessions/${id}/settings${query}`, token, await seal(key, id, bound('settings'), payload));
+    if (step === 1) log(`Uploaded. Matching code: ${String(digest.getUint32(0) % 10000).padStart(4, '0')}`);
 
-  let envelope;
-  while (!(envelope = await call(base, 'GET', `sessions/${id}/result`, token))) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (pageToken) {
+      const on = step > 1 ? `?step=${step}` : '';
+      await open(key, id, bound('settings'), await call(base, 'GET', `sessions/${id}/settings${on}`, pageToken));
+      const edits = [{ path: '/service/apiKey', op: 'set', value: 'from-the-page' }];
+      await call(base, 'PUT', `sessions/${id}/result${on}`, pageToken,
+        await seal(key, id, bound('result'), { configbridge: 1, changes: edits }));
+    } else log('Edit the settings on the web page and press Save.');
+
+    let envelope;
+    while (!(envelope = await call(base, 'GET', `sessions/${id}/result`, token))) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    const result = await open(key, id, bound('result'), envelope);
+    log(`Changes received: ${JSON.stringify(result.changes, null, 2)}`);
+    changes.push(...result.changes);
   }
-  const result = await open(key, id, 'result', envelope);
+  // Only the last step is acknowledged: sending a further step replaces the acknowledgement.
   await call(base, 'POST', `sessions/${id}/result/ack`, token);
-  log(`Changes received: ${JSON.stringify(result.changes, null, 2)}`);
-  return result.changes;
+  return changes;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const [target, file] = process.argv.slice(2);
+  const [target, ...files] = process.argv.slice(2);
   if (!target) {
-    console.error('Usage: node fake-app.mjs <server address or QR link> [payload.json]');
+    console.error('Usage: node fake-app.mjs <server address or QR link> [payload.json …]');
     process.exit(2);
   }
-  await roundTrip(target, file ? JSON.parse(await readFile(file, 'utf8')) : examplePayload);
+  const payloads = await Promise.all(files.map(async (file) => JSON.parse(await readFile(file, 'utf8'))));
+  await roundTrip(target, payloads.length ? payloads : examplePayload);
 }

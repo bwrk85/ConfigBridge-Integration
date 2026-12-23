@@ -44,7 +44,7 @@ The upload, before encryption:
 { "configbridge": 1, "app": { "id": "…", "name": "…", "version": "…" }, "form": { }, "values": { }, "theme": { } }
 ```
 
-`theme` is optional. See [form-schema.md](form-schema.md). The result:
+`theme`, `flow` and `errors` are optional. See [form-schema.md](form-schema.md). The result:
 
 ```json
 { "configbridge": 1, "changes": [
@@ -60,7 +60,7 @@ The upload, before encryption:
 
 | Call | Token | Success |
 | --- | --- | --- |
-| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2,"minimumLevel":1}` |
+| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2,"minimumLevel":1,"maxSteps":50}` |
 | `PUT sessions/{id}/settings?level={level}&app={name}` | app (this registers it) | 204. Body: the envelope. See below for `level` and `app` |
 | `GET sessions/{id}/result` | app | 200 envelope, or 204 if not saved yet |
 | `POST sessions/{id}/result/ack` | app | 204. The server deletes the result |
@@ -79,6 +79,40 @@ cancel with `too_large` so the page can say why. If `info` itself is rate limite
 only a refused upload can show the reason on the web page.
 
 Poll every `pollSeconds`. Give up after 15 network failures in a row.
+
+## Several steps
+
+A server whose `GET info` has `maxSteps` can take further forms into the same session, with no new QR
+code, key or token. A server without it takes one. Read it before building the first form.
+
+1. Upload the first form as usual, with `"flow": { "more": true }`, and collect the result.
+2. Store the result. **Do not acknowledge it.**
+3. `PUT sessions/{id}/settings?level={level}&step=2` with the same token and a new envelope. The
+   server deletes the previous result and the page loads the new form.
+4. Collect the result, and repeat with `step=3` and so on. After the last step, acknowledge.
+
+From step 2 the authenticated data names the step: `configbridge:1:{sessionId}:{direction}:{step}`,
+for example `…:settings:2` and `…:result:2`. Step 1 is as above. The matching code does not change.
+
+Each result holds only what changed from the `values` of **that** step. Merge the results yourself,
+check the merged settings, and put what you have accepted into the next form's `values`. To report a
+problem, send the form again as the next step, with `errors` or a field's `error`.
+
+Seal the envelope and store it with the step number before sending, so that a retry sends the same
+bytes. After a restart, send a waiting upload before you poll.
+
+| Answer to a step upload | Meaning |
+| --- | --- |
+| 204 | Sent, or this exact upload was already accepted |
+| 400 `bad_request` | Not the next step number |
+| 409 `not_ready` | The user has not saved the current step |
+| 409 `already_used` | A different upload for this step. From step 2 on a server without `maxSteps`: store the result, acknowledge and start again |
+| 409 `too_many_steps` | The session has had all `maxSteps` |
+| 410 `cancelled` | The user cancelled or closed the page |
+| 410 `expired` | The session ran out of time: start a new one at the step you had reached |
+
+A step upload that is refused for size or a limit is shown on the page, like the first. After `too_large`,
+send a smaller form as the same step number.
 
 ## Integration levels
 
@@ -104,6 +138,9 @@ device.
 | connected | 1 hour | the user saves |
 | saved | 30 minutes | the app acknowledges |
 | collected, cancelled, expired | 10 minutes | the record is deleted |
+
+With several steps each form gets its hour again, and no new step is taken more than 12 hours after
+the first upload.
 
 Store the result before you acknowledge it. Treat `not_found` after a successful upload as expired.
 

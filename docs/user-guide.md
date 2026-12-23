@@ -8,6 +8,10 @@
 5. Edit your settings and press **Save and send to app**. Keep the app open.
 6. Confirm the changes on your phone. The page says **Done**.
 
+Some apps guide you through steps to do by hand, with instructions, links and values to copy. Press
+**Save and continue** after each one and keep the page and the app open: the next step appears by
+itself.
+
 You have 10 minutes to scan and 1 hour to edit. Refreshing or closing the page before saving ends the
 session.
 

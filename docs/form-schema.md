@@ -4,10 +4,12 @@ The machine-readable version is [schema/form.schema.json](../schema/form.schema.
 
 ```
 payload.theme?          → { light?, dark?, font?, headingFont?, fontSize?, cornerRadius? }
-payload.form.sections[] → { title?, groups[] }
-group   → { title?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
+payload.flow?           → { more?, title? }
+payload.errors?         → text
+payload.form.sections[] → { title?, instructions?, links?, groups[] }
+group   → { title?, instructions?, links?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
 field   → { path, type, label, hint?, placeholder?, default?, maxLength?, options?, min?, max?, step?,
-            display?, dateFormat?, timeFormat?, weekStart? }
+            display?, dateFormat?, timeFormat?, weekStart?, readOnly?, required?, format?, error? }
 ```
 
 `path` and `toggle` are JSON Pointers into `values`. Each may be used once. `toggle` points at a
@@ -61,6 +63,34 @@ If your app stores timestamps or another form, convert to `YYYY-MM-DD` when buil
 when applying changes. A value that is not a date is shown as it is and left alone unless edited.
 Clearing a date or time returns `""`. A date or time box ignores `placeholder` and shows an example
 of its own format. In a `12h` box, an hour from 1 to 12 must be typed with am or pm.
+
+### Guided setup
+
+For settings that need the user to do something by hand. All of it is optional.
+
+**Show these only to a server whose `GET info` has `maxSteps`.** An older one ignores everything in
+this section, which leaves a form with no guidance.
+
+| Key | On | What it does |
+| --- | --- | --- |
+| `instructions` | section, group | Text above the settings. Line breaks are kept. Cut off after 8,000 characters |
+| `links` | section, group | `[{ "label": …, "url": … }]`, at most 10. `http` or `https`, including addresses on the user's network. Opens in a new tab, with the address shown under the label |
+| `readOnly` | field | The value is shown with a Copy button and is never returned. A `secret` keeps Show and Hide, and can be copied while hidden |
+| `required` | field | Blank blocks Save. A `checkbox` must be ticked |
+| `format` | `text`, `secret` | `email`, `url`, `host`, `ipv4` or `port`. A blank optional field passes |
+| `error` | field | What your app found wrong with this value. Disappears when the user edits it |
+| `errors` | payload | What your app found wrong with the step as a whole |
+| `flow` | payload | `{ "more": true, "title": "Step 1 of 3" }`. With `more`, the button reads "Save and continue" and the page waits for your next form. See [Several steps](protocol.md#several-steps) |
+
+A link with another scheme, or with a user name in it, is shown as plain text. In a group switched
+off with its `toggle`, `required` and `format` are not checked. A server older than these options
+shows a `readOnly` setting as an editable box, so **ignore changes to read-only paths** (the Kotlin
+client has `withoutReadOnly`). A `required` `select` with no value or default starts unchosen. `display`
+still checks nothing: use `format` for that. There are no custom patterns: check anything else in
+your app and send the form back with `error`.
+
+[examples/guided-setup-1.json](../examples/guided-setup-1.json) and
+[guided-setup-2.json](../examples/guided-setup-2.json) are two steps of one setup.
 
 ### Theme
 

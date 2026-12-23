@@ -16,10 +16,22 @@
       "properties": { "sections": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/section" } } }
     },
     "values": { "type": "object" },
+    "flow": { "type": "object", "properties": { "more": { "type": "boolean" }, "title": { "$ref": "#/$defs/text" } } },
+    "errors": { "$ref": "#/$defs/longText" },
     "theme": { "$ref": "#/$defs/theme" }
   },
   "$defs": {
     "text": { "type": "string", "maxLength": 2000 },
+    "longText": { "type": "string", "maxLength": 8000 },
+    "links": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["label", "url"],
+        "properties": { "label": { "$ref": "#/$defs/text" }, "url": { "type": "string", "maxLength": 2000, "pattern": "^https?://" } }
+      }
+    },
     "colour": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
     "colours": {
       "type": "object",
@@ -57,7 +69,12 @@
     "section": {
       "type": "object",
       "required": ["groups"],
-      "properties": { "title": { "$ref": "#/$defs/text" }, "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } } }
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "instructions": { "$ref": "#/$defs/longText" },
+        "links": { "$ref": "#/$defs/links" },
+        "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } }
+      }
     },
     "group": {
       "type": "object",
@@ -67,6 +84,8 @@
         "collapsible": { "type": "boolean" },
         "toggle": { "$ref": "#/$defs/path" },
         "toggleDisplay": { "enum": ["toggle", "checkbox"] },
+        "instructions": { "$ref": "#/$defs/longText" },
+        "links": { "$ref": "#/$defs/links" },
         "open": { "type": "boolean" },
         "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
       }
@@ -78,6 +97,10 @@
         "path": { "$ref": "#/$defs/path" },
         "type": { "type": "string" },
         "display": { "type": "string" },
+        "readOnly": { "type": "boolean" },
+        "required": { "type": "boolean" },
+        "format": { "enum": ["email", "url", "host", "ipv4", "port"] },
+        "error": { "$ref": "#/$defs/longText" },
         "dateFormat": { "type": "string" },
         "timeFormat": { "enum": ["12h", "24h"] },
         "weekStart": { "enum": ["monday", "sunday"] },

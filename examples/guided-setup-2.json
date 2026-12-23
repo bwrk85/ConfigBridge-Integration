@@ -1,0 +1,39 @@
+{
+  "configbridge": 1,
+  "app": {
+    "id": "com.example.app",
+    "name": "Example App",
+    "version": "1.0"
+  },
+  "flow": {
+    "more": false,
+    "title": "Step 2 of 2: Check the connection"
+  },
+  "errors": "The server did not accept that token.",
+  "form": {
+    "sections": [
+      {
+        "groups": [
+          {
+            "title": "Example Server",
+            "instructions": "Copy the token again, or create a new one.",
+            "fields": [
+              {
+                "path": "/service/apiKey",
+                "type": "secret",
+                "label": "Token",
+                "required": true,
+                "error": "Not accepted"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "values": {
+    "service": {
+      "apiKey": ""
+    }
+  }
+}

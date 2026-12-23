@@ -132,7 +132,8 @@ val changes = session.awaitChanges(keepWaiting = { screenIsOpen })
     ?: return                                         // stopped waiting: restore() later
 if (!askUser("Apply ${changes.size} changes?")) return session.cancel("declined")
 
-val updated = applyChanges(currentSettings, changes, formPaths(payload.getJSONObject("form")))
+val form = payload.getJSONObject("form")
+val updated = applyChanges(currentSettings, withoutReadOnly(changes, form), formPaths(form))
 store(updated)                                        // check types; store durably
 session.acknowledge()                                 // only now does the server delete them
 securePrefs.remove("configbridge")
@@ -145,11 +146,35 @@ The server's owner keeps a usage log. It records each visitor's IP address and, 
 it, the app's name and integration level. The Kotlin client reports `app.name`; use `upload(payload, reportName = false)`
 to keep it private. Settings are never logged.
 
+### Guided, multi-step setup
+
+Use this when setting something up needs the user to act: read instructions, open a page, copy a
+value into another program, paste one back. Add `instructions`, `links`, `readOnly`, `required` and
+`format` to the form ([Guided setup](docs/form-schema.md#guided-setup)). Plain settings editing needs
+none of this.
+
+```kotlin
+val guided = session.maxSteps() > 1          // false: an older server, so show the guidance in your app
+session.upload(step1)                        // with "flow": { "more": true }
+securePrefs.put("configbridge", session.save())
+val changes = session.awaitChanges() ?: return
+store(applyChanges(…, withoutReadOnly(…)))    // first: the next send deletes them from the server
+session.prepareNextStep(step2)               // your next form, or step1 again with "errors"
+securePrefs.put("configbridge", session.save())
+session.sendNextStep()                       // same QR code, same matching code
+// … awaitChanges() again, and after the last step:
+session.acknowledge()
+```
+
+A `ConfigBridgeException` from `sendNextStep` with code `cancelled` means the user closed the page.
+[Several steps](docs/protocol.md#several-steps) lists the other codes. Try it without a phone with
+`node examples/fake-app.mjs "<QR link>" examples/guided-setup-1.json examples/guided-setup-2.json`.
+
 **Record the integration level.** Put this comment beside your ConfigBridge code, so it can be
 updated later with [UPDATING.md](UPDATING.md):
 
 ```
-ConfigBridge integration level: 3
+ConfigBridge integration level: 4
 ```
 
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your

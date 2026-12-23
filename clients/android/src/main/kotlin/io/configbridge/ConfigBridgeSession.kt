@@ -7,7 +7,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** The integration level of this client. UPDATING.md says what each level added. */
-const val CONFIGBRIDGE_INTEGRATION_LEVEL = 3
+const val CONFIGBRIDGE_INTEGRATION_LEVEL = 4
 
 /**
  * A refusal from the server. [code] is one of the codes in docs/protocol.md, such as
@@ -20,14 +20,31 @@ class ConfigBridgeException(val code: String, message: String, val retryAfter: I
  *
  * Store [save] securely before [upload], and [restore] it if your app is closed: the user
  * may still be editing.
+ *
+ * A guided setup sends further forms into the same session, if [maxSteps] is more than 1: after
+ * [awaitChanges], store what came back, then call [prepareNextStep], store [save], and call
+ * [sendNextStep]. After the last step call [acknowledge].
  */
 class ConfigBridgeSession(
     val link: ConfigBridgeLink,
     private val appToken: String = Envelope.newAppToken(),
     private var sealedUpload: String? = null,
+    step: Int = 1,
+    private var unsent: Boolean = false,
 ) {
+    /** Which form of the session this is, from 1. */
+    var step: Int = step
+        private set
+
     /** Show this while the user edits, so they can check the page is talking to this phone. */
     val matchingCode: String get() = Envelope.matchingCode(link.sessionId, appToken)
+
+    /**
+     * How many forms one session may hold on this server. 1 means a server without guided setup: it
+     * also ignores instructions, links, read-only, required and format checks and errors, so do not
+     * build a form that relies on them.
+     */
+    fun maxSteps(): Int = JSONObject(request("GET", "info", null, null).orEmpty()).optInt("maxSteps", 1)
 
     /**
      * Encrypts and sends `{"configbridge":1,"app":…,"form":…,"values":…,"theme":…}` (theme is optional).
@@ -40,6 +57,7 @@ class ConfigBridgeSession(
      * Throws "update_required" if the server needs a newer client than this one.
      */
     fun upload(payload: JSONObject, reportName: Boolean = true) {
+        check(step == 1) { "Use prepareNextStep and sendNextStep after the first form" }
         val body = sealedUpload
             ?: Envelope.seal(link.key, link.sessionId, "settings", payload.toString()).also { sealedUpload = it }
         val info = try {
@@ -68,11 +86,50 @@ class ConfigBridgeSession(
         known { request("PUT", "sessions/${link.sessionId}/settings$query", body, appToken) }
     }
 
-    /** Returns the user's edits, or null if they have not saved yet. */
-    fun poll(): List<Change>? {
-        val envelope = known { request("GET", "sessions/${link.sessionId}/result", null, appToken) } ?: return null
-        return parseChanges(Envelope.open(link.key, link.sessionId, "result", envelope))
+    /**
+     * Seals the next form of a guided setup without sending it, so that [save] can be stored first.
+     * Store the last changes before calling [sendNextStep]: that deletes them from the server.
+     */
+    fun prepareNextStep(payload: JSONObject) {
+        check(!unsent) { "The last form has not been sent yet" }
+        step++
+        sealedUpload = Envelope.seal(link.key, link.sessionId, bound("settings"), payload.toString())
+        unsent = true
     }
+
+    /**
+     * Sends the form from [prepareNextStep]. Safe to call again after a network failure, and [poll]
+     * calls it for you if it has not succeeded yet.
+     *
+     * Throws "cancelled" if the page was closed, and "already_used" from a server without guided
+     * setup: store the changes, call [acknowledge], and start a new session.
+     */
+    fun sendNextStep() {
+        if (!unsent) return
+        val query = "?level=$CONFIGBRIDGE_INTEGRATION_LEVEL&step=$step"
+        try {
+            known { request("PUT", "sessions/${link.sessionId}/settings$query", sealedUpload, appToken) }
+        } catch (error: ConfigBridgeException) {
+            // This form can never be sent, so make room for a smaller one.
+            if (error.code == "too_large") {
+                step--
+                sealedUpload = null
+                unsent = false
+            }
+            throw error
+        }
+        unsent = false
+    }
+
+    /** Returns the user's edits to the current form, or null if they have not saved yet. */
+    fun poll(): List<Change>? {
+        sendNextStep()
+        val envelope = known { request("GET", "sessions/${link.sessionId}/result", null, appToken) } ?: return null
+        return parseChanges(Envelope.open(link.key, link.sessionId, bound("result"), envelope))
+    }
+
+    /** From the second form, the step is part of what is encrypted, so one cannot stand in for another. */
+    private fun bound(direction: String) = if (step > 1) "$direction:$step" else direction
 
     /**
      * Polls until the user saves, riding out rate limits and short network failures.
@@ -112,6 +169,8 @@ class ConfigBridgeSession(
         .put("link", link.text)
         .put("token", appToken)
         .put("upload", sealedUpload)
+        .put("step", step)
+        .put("unsent", unsent)
         .toString()
 
     /** Ends the session so the page can say why. A failure here must not hide that reason from the app. */
@@ -164,7 +223,8 @@ class ConfigBridgeSession(
         fun restore(state: String): ConfigBridgeSession {
             val json = JSONObject(state)
             val link = requireNotNull(ConfigBridgeLink.parse(json.getString("link"))) { "Invalid saved session" }
-            return ConfigBridgeSession(link, json.getString("token"), json.optString("upload").ifEmpty { null })
+            val upload = json.optString("upload").ifEmpty { null }
+            return ConfigBridgeSession(link, json.getString("token"), upload, json.optInt("step", 1), json.optBoolean("unsent"))
         }
     }
 }
