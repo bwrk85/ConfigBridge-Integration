@@ -55,6 +55,10 @@ where it helps, `display` as listed in [docs/form-schema.md](docs/form-schema.md
 Put related settings in groups, and use `"collapsible": true` where your app has sections that open
 and close, or where the page would otherwise be long.
 
+**Follow your app's menus.** Where one settings screen sits inside another, nest the groups with `id`
+and `parent` ([Sub menus](docs/form-schema.md#sub-menus)). Send everything in the order your app shows
+it, and add `sort` where the app sorts a list ([Order and sorting](docs/form-schema.md#order-and-sorting)).
+
 **Dates.** Send the value as `YYYY-MM-DD` and set `dateFormat` to what your app shows, such as
 `DD/MM/YYYY`. Convert the returned value back to how you store it.
 
@@ -174,7 +178,7 @@ A `ConfigBridgeException` from `sendNextStep` with code `cancelled` means the us
 updated later with [UPDATING.md](UPDATING.md):
 
 ```
-ConfigBridge integration level: 4
+ConfigBridge integration level: 5
 ```
 
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your

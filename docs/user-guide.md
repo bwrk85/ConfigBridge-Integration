@@ -8,6 +8,9 @@
 5. Edit your settings and press **Save and send to app**. Keep the app open.
 6. Confirm the changes on your phone. The page says **Done**.
 
+Settings may be arranged in menus inside menus. Click a title with an arrow to open or close it. The
+app chooses the order.
+
 Some apps guide you through steps to do by hand, with instructions, links and values to copy. Press
 **Save and continue** after each one and keep the page and the app open: the next step appears by
 itself.

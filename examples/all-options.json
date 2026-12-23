@@ -10,7 +10,7 @@
     "cornerRadius": 10
   },
   "form": { "sections": [ { "title": "Every option", "groups": [
-    { "title": "Example Server", "collapsible": true, "open": true, "toggle": "/server/enabled", "fields": [
+    { "id": "server", "title": "Example Server", "collapsible": true, "open": true, "toggle": "/server/enabled", "fields": [
       { "path": "/server/name", "type": "text", "label": "Name" },
       { "path": "/server/url", "type": "text", "display": "url", "label": "Address", "placeholder": "http://192.168.1.10:8080" },
       { "path": "/server/password", "type": "secret", "label": "Password" },
@@ -18,7 +18,9 @@
       { "path": "/server/remember", "type": "checkbox", "label": "Remember me" },
       { "path": "/server/quality", "type": "select", "display": "radio", "label": "Quality", "options": [ { "value": "low", "label": "Low" }, { "value": "high", "label": "High" } ] },
       { "path": "/server/region", "type": "select", "label": "Region", "options": [ { "value": 1, "label": "North" }, { "value": 2, "label": "South" } ] },
-      { "path": "/server/alerts", "type": "lines", "display": "checkboxes", "label": "Alerts", "options": [ { "value": "email", "label": "Email" }, { "value": "push", "label": "Push" } ] },
+      { "path": "/server/alerts", "type": "lines", "display": "checkboxes", "label": "Alerts", "options": [ { "value": "email", "label": "Email" }, { "value": "push", "label": "Push" } ] }
+    ] },
+    { "parent": "server", "title": "Other connections", "collapsible": true, "open": true, "sort": "az", "fields": [
       { "path": "/server/hosts", "type": "lines", "label": "Other addresses" }
     ] },
     { "title": "Schedule and look", "collapsible": true, "fields": [

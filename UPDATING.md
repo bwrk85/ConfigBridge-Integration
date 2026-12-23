@@ -82,7 +82,32 @@ here beyond the new client and level.
    ignores the instructions and checks.
 3. **Keep checking what comes back**, and ignore changes to read-only paths.
 
-## 3. Record the new level and check
+### Level 5: sub menus and sorting
 
-Write `ConfigBridge integration level: 4` in a comment beside your ConfigBridge code. Then run the
+The page can now show menus inside menus, and sort any of them.
+
+**These show only on a server newer than version 0.1.0.** An older one ignores them and shows every
+group on one level in the order sent, with every setting editable.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Nothing else changes, and saved
+   sessions restore unchanged. Your own client: send `level=5`.
+2. **Menus.** Compare your form with the app's own settings screens. Where the app has a screen or
+   panel inside another, give the outer group an `id` and the inner one `parent`
+   ([Sub menus](docs/form-schema.md#sub-menus)). Keep every `path`.
+3. **Order.** Send everything in the app's own order. Where the app sorts a list, add `sort`
+   ([Order and sorting](docs/form-schema.md#order-and-sorting)).
+4. **Tell the app's owner** which menus you nested and how each is sorted.
+
+## 3. Use the new features, and match your app's layout
+
+Look at every new feature in the levels you applied, including optional ones, and use each one that
+suits your app's design. Then compare the page with your app's own settings screens and keep its
+layout as close to them as you can: the same sections, groups, order, names and kinds of control.
+People find a setting faster where they expect it. Keep every `path`. Tell the app's owner what you
+used, and what you left out and why.
+
+## 4. Record the new level and check
+
+Write `ConfigBridge integration level: 5` in a comment beside your ConfigBridge code. Then run the
 checklist at the end of [INTEGRATE.md](INTEGRATE.md#checklist).

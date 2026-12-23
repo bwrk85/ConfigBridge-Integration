@@ -5,5 +5,5 @@ checklist. If the app already uses ConfigBridge, follow [UPDATING.md](UPDATING.m
 ConfigBridge server.
 
 Do not stop at connecting the app. Make the page suit it: choose a control for every setting
-([how](INTEGRATE.md#choose-a-control-for-every-setting)), send the app's date and time formats, and
+([how](INTEGRATE.md#choose-a-control-for-every-setting)), follow the app's menus and order, send the app's date and time formats, and
 send its own colours and font as `theme` ([how](INTEGRATE.md#match-your-apps-look)).

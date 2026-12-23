@@ -43,9 +43,13 @@ Update this app to the latest ConfigBridge patch.
    You do not need the repository added to your project settings.
 2. Follow UPDATING.md from top to bottom. Tell me which checks you could not run, and whether any
    update you applied is marked critical, so that I release a new version of the app.
-3. Keep every setting and behaviour the app already has. Where an update adds ways to display
-   settings, apply them to this app's existing settings, and tell me what you chose.
-4. You do not need to run, change or redeploy the ConfigBridge server.
+3. Keep every setting and behaviour the app already has.
+4. Look at every new feature the updates bring, including optional ones, and use each one that suits
+   this app's design. Tell me what you used, and what you left out and why.
+5. Keep the ConfigBridge page's layout as close as possible to this app's own settings screens: the
+   same sections, groups, order, names and kinds of control, so that users recognise where
+   everything is.
+6. You do not need to run, change or redeploy the ConfigBridge server.
 ```
 
 ## Add ConfigBridge to your app

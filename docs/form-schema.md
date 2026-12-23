@@ -6,8 +6,9 @@ The machine-readable version is [schema/form.schema.json](../schema/form.schema.
 payload.theme?          → { light?, dark?, font?, headingFont?, fontSize?, cornerRadius? }
 payload.flow?           → { more?, title? }
 payload.errors?         → text
-payload.form.sections[] → { title?, instructions?, links?, groups[] }
-group   → { title?, instructions?, links?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
+payload.form.sort?      → a word or list (Order and sorting)
+payload.form.sections[] → { title?, instructions?, links?, sort?, groups[] }
+group   → { title?, id?, parent?, sort?, instructions?, links?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
 field   → { path, type, label, hint?, placeholder?, default?, maxLength?, options?, min?, max?, step?,
             display?, dateFormat?, timeFormat?, weekStart?, readOnly?, required?, format?, error? }
 ```
@@ -41,6 +42,57 @@ true/false value and draws an On/Off switch on the group.
 
 `collapsible: true` makes a group a menu that opens and closes. It starts closed unless `open` is
 true. A group `toggle` is drawn as a switch; `toggleDisplay: "checkbox"` draws a tick box instead.
+
+### Sub menus
+
+Groups stay in one flat list. Give a group an `id`, and put `"parent": "<that id>"` on another group
+**in the same section** to show it inside. Add `collapsible` to each menu that should open and close.
+
+```json
+"groups": [
+  { "id": "network", "title": "Network", "collapsible": true, "fields": [] },
+  { "parent": "network", "title": "Network proxy", "collapsible": true,
+    "fields": [ { "path": "/network/proxy", "type": "text", "label": "Proxy address" } ] }
+]
+```
+
+- A menu shows its own settings first, then its sub menus. A menu may have `fields: []`.
+- A top group may have 3 levels of sub menus below it.
+- A `parent` that is missing, in another section, in a loop or too deep is ignored, and the group is
+  shown at the top. If two groups have one `id`, the first has it. Nothing is refused.
+- A menu switched off with its `toggle` also switches off the `required` and `format` checks in its
+  sub menus.
+- A menu with something to correct, or with your app's `error`, is opened for the user.
+
+**A server older than sub menus** ignores `id` and `parent` and shows every group on one level, with
+every setting still editable. So give each group a title that makes sense by itself ("Network proxy",
+not "Proxy"), and send sub menus straight after their parent. Such a server from version 0.1.0 still
+checks `required` and `format` in a sub menu whose parent is switched off. Do not put those in a sub
+menu of a switchable menu unless your app can live with that.
+
+### Order and sorting
+
+Sections, menus and settings are shown in the order you send them. To have the page sort them, add
+`sort` to `form` (everything), to a section or to a group. A menu follows the sorting of the menu
+above it unless it has its own, so each sub menu can be sorted differently.
+
+| `sort` | Order |
+| --- | --- |
+| `app` | As sent. Use it to stop a menu following the sorting above it |
+| `az`, `za` | By `title` or `label`. Numbers count as numbers, so 2 comes before 10. Untitled go last |
+| `on-first` | Groups switched on, and ticked boxes. A group without a `toggle` counts if anything inside does |
+| `required-first` | What has a `required` setting that can be edited |
+| `attention-first` | What has your app's `error`, or a `required` setting still blank |
+
+- Required settings in a menu that is switched off, or below one, do not count. An `error` always does.
+- Give a list of up to 3 to sort by one and then another: `["on-first", "az"]`.
+- Ties keep the order sent. Words the server does not know are ignored.
+- A menu's settings and its sub menus are sorted separately; settings still come first.
+- `form.sort` also orders the sections, by `title`. A section's own `sort` orders what is inside it.
+  To sort only the sections, give `form.sort` and `"sort": "app"` on each section.
+- Sorting happens when the form appears, so nothing moves while the user edits. With several steps,
+  each new form is sorted afresh.
+- A server older than sorting shows the order sent, so send the order you would most like.
 
 ### Dates
 
@@ -139,6 +191,6 @@ Rules, so that the page always stays readable:
 
 ## Limits
 
-32 sections, 200 groups, 1,000 fields, 200 options per select, and 2,000 characters for each title,
+32 sections, 200 groups (sub menus included), 1,000 fields, 200 options per select, and 2,000 characters for each title,
 label, hint and placeholder. The whole encrypted upload must fit the server's `maxPayloadBytes`
 (256 KB unless changed).
