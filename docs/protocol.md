@@ -126,6 +126,11 @@ Store the result before you acknowledge it. Treat `not_found` after a successful
 | 429 | `rate_limited`, `address_full`, `too_many_sessions` | A per-address limit. Honour `Retry-After` |
 | 503 | `server_full` | A server-wide limit |
 
+A server may block, for some minutes, an address that keeps being refused. It answers `rate_limited`
+with a longer `Retry-After`. Requests carrying a valid token for a session in progress still work.
+It also refuses, with 403 `forbidden`, a browser calling from a website that is not in
+`ALLOWED_ORIGINS`.
+
 ## Web apps
 
 Browsers may call the app endpoints above only from origins the server owner lists in
