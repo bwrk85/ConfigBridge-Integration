@@ -10,6 +10,10 @@ Your app describes its own settings as a form, so the server needs no changes an
 4. The user edits and presses Save.
 5. Your app collects **only the changes**, asks the user to apply them, stores them and acknowledges.
 
+**The result is never the whole form.** A setting the user did not edit is not sent back, even if your
+app filled it in for them. Your app must remember what it sent. Read
+[Only changes come back](#only-changes-come-back) before designing how settings are stored.
+
 The server address comes from the QR code. Do not hard-code it.
 
 ## Step 1: describe your settings
@@ -114,6 +118,31 @@ If the colours are defined in code (Jetpack Compose), take them from the light a
 
 [examples/all-options.json](examples/all-options.json) is a complete payload using every option.
 
+### Only changes come back
+
+The result lists the settings the user **altered**, and nothing else. Take this payload, where the app
+suggested an address it found and the user typed only the key:
+
+```json
+{ "sent":     { "url": "http://192.168.1.10:8080", "apiKey": "" },
+  "returned": [ { "path": "/apiKey", "op": "set", "value": "abc123" } ] }
+```
+
+The address is not returned. The app still has to save it.
+
+- **Keep the `values` you sent** until you have stored the result and acknowledged. Save them in
+  encrypted storage with the session, as your app may be closed while the user edits.
+- **The final form is what you sent with the changes applied on top.** A missing path means
+  "unchanged", never "empty" or "removed". Only `"op": "remove"` removes a value.
+- **Save what you pre-filled.** Anything you put in the form that your app has not stored yet, such as
+  a suggested, detected or generated value, must be saved from your copy when the user does not change
+  it. For settings you already store, apply the changes to the stored ones.
+- **Put every value the page shows in `values`.** A field's `default`, an unticked box for a missing
+  value and the first option of a menu with no value are shown, but not returned unless changed.
+- **An empty list of changes is a normal result.** The user accepted the form as it was, so your
+  pre-filled values still need saving.
+- **Check `required` settings against the final form**, not against the list of changes.
+
 ## Step 2: add the client
 
 **Android (Kotlin, minimum SDK 26).** Copy
@@ -128,6 +157,7 @@ if (!askUser("Send your settings to ${link.host}? Only continue if you are using
 
 val session = ConfigBridgeSession(link)
 securePrefs.put("configbridge", session.save())      // encrypted storage
+securePrefs.put("configbridge-sent", payload.toString())  // only changes come back: keep this
 session.upload(payload)                               // also reports app.name and the level, unencrypted
 securePrefs.put("configbridge", session.save())      // now holds the sealed upload
 showCode(session.matchingCode)                        // the web page shows the same 4 digits
@@ -136,15 +166,19 @@ val changes = session.awaitChanges(keepWaiting = { screenIsOpen })
     ?: return                                         // stopped waiting: restore() later
 if (!askUser("Apply ${changes.size} changes?")) return session.cancel("declined")
 
-val form = payload.getJSONObject("form")
-val updated = applyChanges(currentSettings, withoutReadOnly(changes, form), formPaths(form))
+val sent = JSONObject(securePrefs.get("configbridge-sent"))
+val form = sent.getJSONObject("form")
+// Your function: the stored settings, plus every value you pre-filled that is not stored yet.
+val before = withPrefilled(currentSettings, sent.getJSONObject("values"))
+val updated = applyChanges(before, withoutReadOnly(changes, form), formPaths(form))
 store(updated)                                        // check types; store durably
 session.acknowledge()                                 // only now does the server delete them
 securePrefs.remove("configbridge")
+securePrefs.remove("configbridge-sent")
 ```
 
-If your app was closed while the user was editing, call `ConfigBridgeSession.restore(saved)` and
-carry on from `awaitChanges`.
+If your app was closed while the user was editing, call `ConfigBridgeSession.restore(saved)`, read
+your copy of what you sent, and carry on from `awaitChanges`.
 
 The server's owner keeps a usage log. It records each visitor's IP address and, if the app reports
 it, the app's name and integration level. The Kotlin client reports `app.name`; use `upload(payload, reportName = false)`
@@ -160,15 +194,30 @@ none of this.
 ```kotlin
 val guided = session.maxSteps() > 1          // false: an older server, so show the guidance in your app
 session.upload(step1)                        // with "flow": { "more": true }
-securePrefs.put("configbridge", session.save())
-val changes = session.awaitChanges() ?: return
-store(applyChanges(…, withoutReadOnly(…)))    // first: the next send deletes them from the server
-session.prepareNextStep(step2)               // your next form, or step1 again with "errors"
-securePrefs.put("configbridge", session.save())
+saveTogether(session.save(), step1)          // the session and the form you sent, in one write
+val changes = session.awaitChanges() ?: return   // only what was altered on this step
+val form = step1.getJSONObject("form")
+val before = withPrefilled(currentSettings, step1.getJSONObject("values"))
+val answers = applyChanges(before, withoutReadOnly(changes, form), formPaths(form))
+store(answers)                               // first: the next send deletes the result from the server
+val step2 = buildStep2(answers)              // your next form, with the merged values in its "values"
+session.prepareNextStep(step2)
+saveTogether(session.save(), step2)
 session.sendNextStep()                       // same QR code, same matching code
 // … awaitChanges() again, and after the last step:
 session.acknowledge()
 ```
+
+**Each step returns only what was altered on that step.** A value you pre-filled on step 1 that the
+user left alone is not in step 1's result, and no later step returns it either. After every step,
+including the last:
+
+1. Apply that step's changes to the `values` you sent for **that step**, as in
+   [Only changes come back](#only-changes-come-back).
+2. Store the merged result, including untouched pre-filled values. An empty list is a normal step.
+3. Build the next form from the merged values, also when you send the same step again with `errors`.
+4. Replace your saved copy with the next form, together with the session. If your app restarts, use
+   that copy to read the result.
 
 A `ConfigBridgeException` from `sendNextStep` with code `cancelled` means the user closed the page.
 [Several steps](docs/protocol.md#several-steps) lists the other codes. Try it without a phone with
@@ -178,7 +227,7 @@ A `ConfigBridgeException` from `sendNextStep` with code `cancelled` means the us
 updated later with [UPDATING.md](UPDATING.md):
 
 ```
-ConfigBridge integration level: 5
+ConfigBridge integration level: 6
 ```
 
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your
@@ -214,6 +263,8 @@ a screen they are using.
 - [ ] The page has your app's colours, in light and dark. If it looks standard, first check that the
       server is newer than version 0.0.6, then the contrast rules.
 - [ ] A setting you did not edit is unchanged afterwards.
+- [ ] A value your app pre-filled and you did not edit is saved, including when you press Save without
+      editing anything, and after your app was closed and reopened.
 - [ ] Declining on the phone shows "declined" on the page.
 - [ ] Pressing Cancel on the page shows a message in your app.
 - [ ] Scanning the same code twice shows "already used".

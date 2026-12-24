@@ -7,7 +7,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** The integration level of this client. UPDATING.md says what each level added. */
-const val CONFIGBRIDGE_INTEGRATION_LEVEL = 5
+const val CONFIGBRIDGE_INTEGRATION_LEVEL = 6
 
 /**
  * A refusal from the server. [code] is one of the codes in docs/protocol.md, such as

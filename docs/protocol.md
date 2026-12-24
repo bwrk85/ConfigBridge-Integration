@@ -53,6 +53,9 @@ The upload, before encryption:
 ] }
 ```
 
+`changes` holds only the settings the user altered, and may be empty. Keep the `values` you sent and
+apply the changes on top; see [Only changes come back](../INTEGRATE.md#only-changes-come-back).
+
 `path` is a JSON Pointer (RFC 6901). Apply only paths that were in your form, refuse the segments
 `__proto__`, `constructor` and `prototype`, create missing parent objects, and check each value's type.
 
@@ -94,8 +97,10 @@ code, key or token. A server without it takes one. Read it before building the f
 From step 2 the authenticated data names the step: `configbridge:1:{sessionId}:{direction}:{step}`,
 for example `…:settings:2` and `…:result:2`. Step 1 is as above. The matching code does not change.
 
-Each result holds only what changed from the `values` of **that** step. Merge the results yourself,
-check the merged settings, and put what you have accepted into the next form's `values`. To report a
+Each result holds only what changed from the `values` of **that** step, and may be empty. A value you
+pre-filled that was left alone is in no result, at that step or later. Merge each step's changes onto
+the `values` you sent for it, check the merged settings, store them, and put what you have accepted
+into the next form's `values`. To report a
 problem, send the form again as the next step, with `errors` or a field's `error`.
 
 Seal the envelope and store it with the step number before sending, so that a retry sends the same

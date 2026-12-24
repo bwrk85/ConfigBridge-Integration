@@ -99,6 +99,24 @@ group on one level in the order sent, with every setting editable.
    ([Order and sorting](docs/form-schema.md#order-and-sorting)).
 4. **Tell the app's owner** which menus you nested and how each is sorted.
 
+### Level 6: keep what you sent, because only changes come back
+
+The server has not changed: the result has only ever held the settings the user altered. Apps that
+expected every field back have lost pre-filled values, so check yours. This works with every server.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Only the level changes, and
+   saved sessions restore unchanged. Your own client: send `level=6`.
+2. **Read [Only changes come back](INTEGRATE.md#only-changes-come-back)** and check the code that
+   handles the result against every point in it, including each step of a guided setup.
+3. **Keep a copy of what you send** in encrypted storage until you acknowledge, and build the final
+   settings from it as described. Never treat a missing path as empty.
+   With several steps, do this on **every** step, starting with the first: see
+   [Guided setup](INTEGRATE.md#guided-multi-step-setup). No later step returns what an earlier one
+   left out.
+4. **Test it.** Pre-fill a value you have not stored, press Save without touching it, and confirm the
+   app has it.
+
 ## 3. Use the new features, and match your app's layout
 
 Look at every new feature in the levels you applied, including optional ones, and use each one that
@@ -109,5 +127,5 @@ used, and what you left out and why.
 
 ## 4. Record the new level and check
 
-Write `ConfigBridge integration level: 5` in a comment beside your ConfigBridge code. Then run the
+Write `ConfigBridge integration level: 6` in a comment beside your ConfigBridge code. Then run the
 checklist at the end of [INTEGRATE.md](INTEGRATE.md#checklist).

@@ -52,6 +52,9 @@ fun withoutReadOnly(changes: List<Change>, form: JSONObject): List<Change> {
 /**
  * Returns a copy of [settings] with the edits applied. Throws, changing nothing, if an edit
  * names a path that was not in your form. Check each value's type before you use it.
+ *
+ * [changes] holds only what the user altered, so [settings] must already have everything else,
+ * including values you pre-filled in the form but have not stored.
  */
 fun applyChanges(settings: JSONObject, changes: List<Change>, allowedPaths: Set<String>): JSONObject {
     val copy = JSONObject(settings.toString())

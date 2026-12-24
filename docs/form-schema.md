@@ -179,7 +179,9 @@ Rules, so that the page always stays readable:
 ## Rules
 
 - A default is shown when a value is missing. It is returned only if the user changes the field.
-- Only changed fields are returned. Clearing text returns `""`; clearing a number returns a `remove`.
+- Only changed fields are returned, so keep the `values` you sent
+  ([Only changes come back](../INTEGRATE.md#only-changes-come-back)). Clearing text returns `""`;
+  clearing a number returns a `remove`.
 - A select keeps a current value that is not among its options, and tick boxes keep list entries that
   are not among theirs.
 - A server older than these options ignores `display` and `theme`: a date is then a plain text box,
