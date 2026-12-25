@@ -117,6 +117,67 @@ expected every field back have lost pre-filled values, so check yours. This work
 4. **Test it.** Pre-fill a value you have not stored, press Save without touching it, and confirm the
    app has it.
 
+### Level 7: the page lists the changes before sending them
+
+The server now shows the user what they changed and asks them to confirm. **Apps need no change for
+this.** It works on servers newer than version 0.1.2.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Only the level changes, and
+   saved sessions restore unchanged. Your own client: send `level=7`.
+2. **Decide who reviews.** Leave the page's list on unless your app already shows the changes clearly
+   before applying them and the owner prefers one review. Then add `"review": false` to the payload
+   ([Checking changes](docs/form-schema.md#checking-changes-before-they-are-sent)). Either way, keep
+   asking on the phone before applying.
+3. **Help search.** Give settings and groups clear titles and hints: forms with more than 10
+   settings can now be searched.
+
+### Level 8: encrypted backup and restore
+
+The page can now save the settings it shows to a password-protected file, and fill a later session
+from one. **Apps need no change for this.** It works on servers newer than version 0.1.2.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Only the level changes. Your
+   own client: send `level=8`.
+2. **Give your app an `id`** in `app`, so a backup is only restored into your app.
+3. **Leave out what belongs to one phone**, such as a device ID or a sign-in token for this install:
+   add `"backup": false` to the field ([Backup](docs/form-schema.md#backup-and-restore)).
+
+### Level 9: show-when rules and file fields
+
+The page can now show a setting only when it matters, and take a small file.
+
+**Both need a server with `features` in `GET info` (newer than version 0.1.2).** Check it before
+using them: the Kotlin client has `session.features()`.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). Saved sessions restore
+   unchanged. Your own client: send `level=9`.
+2. **Show-when.** Where your app shows a setting only after another is chosen, add `showIf`
+   ([Show-when rules](docs/form-schema.md#show-when-rules)). Without `showIf` in `features`, do not
+   mark such a setting `required`.
+3. **Files.** Where your app imports a certificate, key or config file, and `features` has `file`,
+   add a `file` field ([Files](docs/form-schema.md#files)). Send only its name and size. When a
+   change arrives, decode `data` from base64, check it, and never use `name` as a path.
+4. **Tell the app's owner** which settings are now conditional and which files can be sent.
+
+### Level 10: test connection buttons
+
+The page can now ask your app to check settings before they are saved.
+
+**Needs `actions` in `features`.** Without it, leave the buttons out.
+
+1. **Client.** Kotlin: replace your copy of `io/configbridge` with
+   [the current one](clients/android/src/main/kotlin/io/configbridge). `awaitChanges` and `poll` take
+   an optional `onTest`; calls without it behave as before. Your own client: send `level=10`, and
+   follow [Test requests](docs/protocol.md#test-requests).
+2. **Buttons.** Where your app can check something, such as that a server answers with a key, add
+   `actions` to that group ([Test buttons](docs/form-schema.md#test-buttons)).
+3. **Ask before testing.** Show the address on the phone before the first test of a session, and
+   again when it changes. Save nothing during a test.
+4. **Tell the app's owner** which buttons you added and what each contacts.
+
 ## 3. Use the new features, and match your app's layout
 
 Look at every new feature in the levels you applied, including optional ones, and use each one that
@@ -127,5 +188,5 @@ used, and what you left out and why.
 
 ## 4. Record the new level and check
 
-Write `ConfigBridge integration level: 6` in a comment beside your ConfigBridge code. Then run the
+Write `ConfigBridge integration level: 10` in a comment beside your ConfigBridge code. Then run the
 checklist at the end of [INTEGRATE.md](INTEGRATE.md#checklist).

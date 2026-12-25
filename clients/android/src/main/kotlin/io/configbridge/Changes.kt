@@ -90,6 +90,10 @@ fun applyChanges(settings: JSONObject, changes: List<Change>, allowedPaths: Set<
 internal fun parseChanges(plaintext: String): List<Change> {
     val json = JSONObject(plaintext)
     require(json.getInt("configbridge") == 1) { "Unsupported result version" }
+    return changesIn(json)
+}
+
+internal fun changesIn(json: JSONObject): List<Change> {
     val changes = json.getJSONArray("changes")
     return List(changes.length()) {
         val change = changes.getJSONObject(it)

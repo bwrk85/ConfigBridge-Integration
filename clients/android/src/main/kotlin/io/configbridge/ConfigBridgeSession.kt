@@ -7,13 +7,22 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** The integration level of this client. UPDATING.md says what each level added. */
-const val CONFIGBRIDGE_INTEGRATION_LEVEL = 6
+const val CONFIGBRIDGE_INTEGRATION_LEVEL = 10
 
 /**
  * A refusal from the server. [code] is one of the codes in docs/protocol.md, such as
  * "already_used", "too_large", "rate_limited", "cancelled", "expired" or "update_required".
  */
 class ConfigBridgeException(val code: String, message: String, val retryAfter: Int? = null) : IOException(message)
+
+/**
+ * A test the user asked for on the web page: the [action] id from your form, and their unsaved
+ * [changes] to the settings it names. Treat both as untrusted.
+ */
+data class TestRequest(val number: Int, val action: String, val changes: List<Change>)
+
+/** What the page shows. [errors] puts a message under a setting, by its path. */
+data class TestResult(val ok: Boolean, val message: String, val errors: Map<String, String> = emptyMap())
 
 /**
  * One exchange with a ConfigBridge server. Every call blocks, so call it off the main thread.
@@ -45,6 +54,15 @@ class ConfigBridgeSession(
      * build a form that relies on them.
      */
     fun maxSteps(): Int = JSONObject(request("GET", "info", null, null).orEmpty()).optInt("maxSteps", 1)
+
+    /**
+     * What this server's page can do, such as "showIf" and "file". Empty on an older server, which
+     * shows every setting and cannot take files.
+     */
+    fun features(): Set<String> {
+        val list = JSONObject(request("GET", "info", null, null).orEmpty()).optJSONArray("features") ?: return emptySet()
+        return List(list.length()) { list.getString(it) }.toSet()
+    }
 
     /**
      * Encrypts and sends `{"configbridge":1,"app":…,"form":…,"values":…,"theme":…}` (theme is optional).
@@ -121,11 +139,60 @@ class ConfigBridgeSession(
         unsent = false
     }
 
-    /** Returns the user's edits to the current form, or null if they have not saved yet. */
-    fun poll(): List<Change>? {
+    /**
+     * Returns the user's edits to the current form, or null if they have not saved yet.
+     *
+     * With [onTest], a test asked for on the page is run by it, on this thread, and answered.
+     */
+    fun poll(onTest: ((TestRequest) -> TestResult)? = null): List<Change>? {
         sendNextStep()
-        val envelope = known { request("GET", "sessions/${link.sessionId}/result", null, appToken) } ?: return null
-        return parseChanges(Envelope.open(link.key, link.sessionId, bound("result"), envelope))
+        val query = if (onTest == null) "" else "?tests=1"
+        val reply = known { request("GET", "sessions/${link.sessionId}/result$query", null, appToken) } ?: return null
+        val test = JSONObject(reply).optJSONObject("test")
+        if (test != null) {
+            if (onTest != null) answer(test, onTest)
+            return null
+        }
+        return parseChanges(Envelope.open(link.key, link.sessionId, bound("result"), reply))
+    }
+
+    /** The last test run, so that none is run twice, and its answer until the server has it. */
+    private var tested = "0:0"
+    private var unanswered: String? = null
+
+    private fun answer(test: JSONObject, onTest: (TestRequest) -> TestResult) {
+        val number = test.getInt("n")
+        if (tested != "$step:$number") {
+            // The number and step are part of what is encrypted, so an old request cannot be replayed.
+            val asked = JSONObject(
+                Envelope.open(link.key, link.sessionId, "test:$step:$number", test.getJSONObject("envelope").toString()),
+            )
+            tested = "$step:$number"
+            val result = try {
+                onTest(TestRequest(number, asked.getString("action"), changesIn(asked)))
+            } catch (error: Exception) {
+                TestResult(false, "The test could not be run.")
+            }
+            unanswered = sealedAnswer(number, result)
+        }
+        // Still here after a network failure: send it again without running the test again.
+        val body = unanswered ?: return
+        try {
+            request("PUT", "sessions/${link.sessionId}/test/answer?step=$step&n=$number", body, appToken)
+        } catch (error: ConfigBridgeException) {
+            // The user saved, or asked again, while the test ran: the answer is no longer wanted.
+            if (error.code !in setOf("not_ready", "too_large")) throw error
+        }
+        unanswered = null
+    }
+
+    /** Messages are cut short so that the answer always fits what the server takes. */
+    private fun sealedAnswer(number: Int, result: TestResult): String {
+        val errors = JSONObject()
+        result.errors.entries.take(20).forEach { errors.put(it.key, it.value.take(200)) }
+        val body = JSONObject().put("configbridge", 1).put("ok", result.ok)
+            .put("message", result.message.take(1000)).put("errors", errors)
+        return Envelope.seal(link.key, link.sessionId, "test-answer:$step:$number", body.toString())
     }
 
     /** From the second form, the step is part of what is encrypted, so one cannot stand in for another. */
@@ -135,12 +202,16 @@ class ConfigBridgeSession(
      * Polls until the user saves, riding out rate limits and short network failures.
      * Returns null if [keepWaiting] turns false. Throws if the session ends.
      */
-    fun awaitChanges(keepWaiting: () -> Boolean = { true }, pollMillis: Long = 2000): List<Change>? {
+    fun awaitChanges(
+        keepWaiting: () -> Boolean = { true },
+        pollMillis: Long = 2000,
+        onTest: ((TestRequest) -> TestResult)? = null,
+    ): List<Change>? {
         var failures = 0
         while (keepWaiting()) {
             var wait = pollMillis
             try {
-                poll()?.let { return it }
+                poll(onTest)?.let { return it }
                 failures = 0
             } catch (error: ConfigBridgeException) {
                 if (error.code != "rate_limited") throw error

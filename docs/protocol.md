@@ -63,7 +63,7 @@ apply the changes on top; see [Only changes come back](../INTEGRATE.md#only-chan
 
 | Call | Token | Success |
 | --- | --- | --- |
-| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2,"minimumLevel":1,"maxSteps":50}` |
+| `GET info` | none | 200 `{"protocolVersions":[1],"maxPayloadBytes":262144,"pollSeconds":2,"minimumLevel":1,"maxSteps":50,"features":["showIf","file","actions"]}` |
 | `PUT sessions/{id}/settings?level={level}&app={name}` | app (this registers it) | 204. Body: the envelope. See below for `level` and `app` |
 | `GET sessions/{id}/result` | app | 200 envelope, or 204 if not saved yet |
 | `POST sessions/{id}/result/ack` | app | 204. The server deletes the result |
@@ -118,6 +118,24 @@ bytes. After a restart, send a waiting upload before you poll.
 
 A step upload that is refused for size or a limit is shown on the page, like the first. After `too_large`,
 send a smaller form as the same step number.
+
+## Test requests
+
+For a form with [test buttons](form-schema.md#test-buttons), on a server with `actions` in `features`.
+
+1. Poll `GET sessions/{id}/result?tests=1` instead of `GET result`. When a test waits and nothing is
+   saved, it answers 200 `{"test":{"n":1,"step":1,"envelope":{…}}}`. Otherwise it is as before. An
+   older server ignores `tests`.
+2. Open the envelope with the additional authenticated data
+   `configbridge:1:{sessionId}:test:{step}:{n}`. The step is always named, also for step 1. It holds
+   `{"configbridge":1,"action":"test-server","changes":[…]}`, with `changes` as in the result. Run
+   each `n` once.
+3. Seal `{"configbridge":1,"ok":true,"message":"…","errors":{"/path":"…"}}` with
+   `configbridge:1:{sessionId}:test-answer:{step}:{n}`, and send it with the app token:
+   `PUT sessions/{id}/test/answer?step={step}&n={n}`. 204 on success, 409 `not_ready` if the user has
+   saved or asked again, which you can ignore.
+
+A request and an answer are at most 16 KB each, and a session has up to 100 tests.
 
 ## Integration levels
 

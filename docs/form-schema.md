@@ -6,11 +6,13 @@ The machine-readable version is [schema/form.schema.json](../schema/form.schema.
 payload.theme?          → { light?, dark?, font?, headingFont?, fontSize?, cornerRadius? }
 payload.flow?           → { more?, title? }
 payload.errors?         → text
+payload.review?         → false to send on Save without the page's list of changes
 payload.form.sort?      → a word or list (Order and sorting)
 payload.form.sections[] → { title?, instructions?, links?, sort?, groups[] }
-group   → { title?, id?, parent?, sort?, instructions?, links?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
+group   → { title?, showIf?, actions?, id?, parent?, sort?, instructions?, links?, collapsible?, open?, toggle?, toggleDisplay?, fields[] }
 field   → { path, type, label, hint?, placeholder?, default?, maxLength?, options?, min?, max?, step?,
-            display?, dateFormat?, timeFormat?, weekStart?, readOnly?, required?, format?, error? }
+            display?, dateFormat?, timeFormat?, weekStart?, readOnly?, required?, format?, error?, backup?,
+            showIf?, accept?, maxBytes?, current? }
 ```
 
 `path` and `toggle` are JSON Pointers into `values`. Each may be used once. `toggle` points at a
@@ -37,6 +39,7 @@ true/false value and draws an On/Off switch on the group.
 | Slider | `number` | `slider` | number | Needs `min` and `max` |
 | List, one per line | `lines` | | list of strings | |
 | Several tick boxes | `lines` | `checkboxes` | list of strings | `options` as for `select`, but values come back as text |
+| File | `file` | | see [Files](#files) | `accept`, `maxBytes`, `current` |
 
 ### Groups
 
@@ -116,6 +119,107 @@ when applying changes. A value that is not a date is shown as it is and left alo
 Clearing a date or time returns `""`. A date or time box ignores `placeholder` and shows an example
 of its own format. In a `12h` box, an hour from 1 to 12 must be typed with am or pm.
 
+### Checking changes before they are sent
+
+When the user presses Save, the page lists each changed setting with its old and new value, and sends
+only when they confirm. Secrets stay hidden until asked for. If your app has its own review and you
+would rather not have two, send `"review": false` at the top level of the payload. A guided setup
+(`flow`) never shows the list. A server older than the list ignores `review` and sends on Save, so
+keep asking the user before you apply changes.
+
+Forms with more than 10 settings also get a search box. It finds settings by their label, hint and
+menu titles, never by value, so clear titles and hints help people find things.
+
+### Show-when rules
+
+A field or a group with `showIf` is shown only while its condition holds.
+
+```json
+{ "path": "/proxy/host", "type": "text", "label": "Proxy address",
+  "showIf": { "path": "/proxy/enabled", "equals": true } }
+```
+
+- A condition has a `path` and one of `equals`, `notEquals` or `in` (a list, any of which matches). A
+  list setting matches a value it holds. Give a list of up to 10 conditions when all must hold.
+- `path` is any field or group `toggle` in the same form, including a read-only one. It cannot name
+  a setting from an earlier step.
+- A hidden setting is not checked for `required` or `format`, does not count for sorting, and **is not
+  returned**, even if the user edited it before hiding it.
+- Whatever depends on something hidden is hidden too, and a hidden menu hides everything in it.
+- A setting with your app's `error`, a loop of conditions, or a condition the page cannot understand,
+  is shown.
+- Your app still saves what it pre-filled, hidden or not, and applies its own `required` checks only
+  where the condition holds.
+
+A server without `showIf` in `features` (`GET info`) shows everything, so **do not mark a conditional
+setting `required` for such a server**: it would insist on a value that does not apply.
+
+### Files
+
+A `file` field takes a certificate, key or other small file from the computer. **Send it only to a
+server with `file` in `features`**: an older one shows the label alone and changes nothing.
+
+```json
+{ "path": "/tls/ca", "type": "file", "label": "CA certificate",
+  "accept": [".pem", ".crt"], "maxBytes": 65536,
+  "current": { "name": "ca.pem", "size": 2048 } }
+```
+
+- `current` describes the file your app has. Leave it out if there is none. **Never put anything at
+  the path in `values`**, and never send a file's contents.
+- No change for the path means keep your file. `remove` means the user removed it. `set` brings a
+  new one: `{ "name": "ca.pem", "type": "application/x-pem-file", "data": "<base64>" }`.
+- `maxBytes` is 64 KB unless you set it. The whole upload and reply must fit the server's
+  `maxPayloadBytes`, and encoding adds about 80%, so about 130 KB of files fit the default.
+- **Check the size and contents yourself, and never use `name` as a path.**
+
+Large text boxes (`display: "multiline"`) also offer **Load from file** for text files, with no
+change to your app.
+
+### Test buttons
+
+A group can have buttons that ask your app to check something, such as a server address and key.
+
+```json
+"actions": [ { "id": "test-server", "label": "Test connection",
+               "paths": [ "/server/url", "/server/apiKey" ], "address": "/server/url" } ]
+```
+
+- Up to 5 to a group. `id` uses letters, digits, `-` and `_`. `paths` are the settings the test needs,
+  and `address` the one holding where it connects, for your app to show the user.
+- The page sends only the user's **unsaved changes** to those paths. Apply them to your own copy
+  ([Only changes come back](../INTEGRATE.md#only-changes-come-back)), and save nothing.
+- A newly chosen file is not sent with a test.
+- **Show the buttons only to a server with `actions` in `features`.** An older one ignores them.
+
+**Safety.** A test can send a key you store to an address just typed on the page. Before the first
+test of a session, ask the user on the phone, showing the address you will contact, and ask again
+when it changes. Treat the request as untrusted: run only the checks you named.
+
+See [Test requests](protocol.md#test-requests) for the calls. With the Kotlin client:
+
+```kotlin
+// The paths each of your actions declared. Never take them from the request.
+val tests = mapOf("test-server" to setOf("/server/url", "/server/apiKey"))
+
+val changes = session.awaitChanges(onTest = { request ->
+    val paths = tests[request.action] ?: return@awaitChanges TestResult(false, "Unknown test.")
+    // Throws, and the page is told the test could not be run, on a path the button does not name.
+    val values = applyChanges(before, request.changes, paths)
+    if (!allowTest(addressOf(request.action, values))) TestResult(false, "Not allowed on the phone.")
+    else runCheck(request.action, values)
+})
+```
+
+### Backup and restore
+
+The page can save the settings to a file protected by the user's password, and fill a later session
+from it. The browser does all of it: your app sends and receives nothing extra, and restored values
+come back as ordinary changes. A backup holds the editable settings of the form on screen, secrets
+included. Add `"backup": false` to a field that should not travel to another phone. Read-only
+settings and types the server does not know are never included. A backup is restored only into an app
+with the same `app.id`; without one, the page shows both names and asks.
+
 ### Guided setup
 
 For settings that need the user to do something by hand. All of it is optional.
@@ -147,7 +251,9 @@ your app and send the form back with `error`.
 ### Theme
 
 Give the page your app's look with `theme`, at the top level of the payload. Every part is optional;
-what you leave out looks as it normally does. Leave out `theme` for the standard page.
+what you leave out is filled in. Leave out `theme` for the standard page, which is ConfigBridge’s
+navy, yellow and blue in both browser modes. Colours you leave out of `dark` come from that page, and
+those you leave out of `light` come from a plain light one.
 
 | Key | What it colours or sets | Matching CSS you might have | Android (Material 3) |
 | --- | --- | --- | --- |

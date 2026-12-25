@@ -38,7 +38,7 @@ async function call(base, method, path, token, body) {
 }
 
 // The integration level this pretend app is at. See UPDATING.md.
-const LEVEL = 6;
+const LEVEL = 10;
 
 export const examplePayload = {
   configbridge: 1,
@@ -96,7 +96,17 @@ export async function roundTrip(target, payloads = examplePayload, log = console
     } else log('Edit the settings on the web page and press Save.');
 
     let envelope;
-    while (!(envelope = await call(base, 'GET', `sessions/${id}/result`, token))) {
+    for (;;) {
+      envelope = await call(base, 'GET', `sessions/${id}/result?tests=1`, token);
+      const test = envelope && JSON.parse(envelope).test;
+      if (envelope && !test) break;
+      if (test) {
+        // A real app runs the named check here. This one says it passed.
+        const asked = await open(key, id, `test:${step}:${test.n}`, JSON.stringify(test.envelope));
+        log(`Test asked for: ${asked.action}`);
+        await call(base, 'PUT', `sessions/${id}/test/answer?step=${step}&n=${test.n}`, token,
+          await seal(key, id, `test-answer:${step}:${test.n}`, { configbridge: 1, ok: true, message: 'The pretend test passed.' }));
+      }
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
     const result = await open(key, id, bound('result'), envelope);

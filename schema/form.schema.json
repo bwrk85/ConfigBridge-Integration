@@ -21,6 +21,7 @@
     "values": { "type": "object" },
     "flow": { "type": "object", "properties": { "more": { "type": "boolean" }, "title": { "$ref": "#/$defs/text" } } },
     "errors": { "$ref": "#/$defs/longText" },
+    "review": { "type": "boolean" },
     "theme": { "$ref": "#/$defs/theme" }
   },
   "$defs": {
@@ -73,6 +74,15 @@
       "description": "app, az, za, on-first, required-first or attention-first, or up to 3 of them. Unknown words are ignored.",
       "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ]
     },
+    "condition": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "$ref": "#/$defs/path" }, "equals": {}, "notEquals": {}, "in": { "type": "array" } },
+      "anyOf": [ { "required": ["equals"] }, { "required": ["notEquals"] }, { "required": ["in"] } ]
+    },
+    "showIf": {
+      "anyOf": [ { "$ref": "#/$defs/condition" }, { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/condition" } } ]
+    },
     "section": {
       "type": "object",
       "required": ["groups"],
@@ -98,6 +108,21 @@
         "instructions": { "$ref": "#/$defs/longText" },
         "links": { "$ref": "#/$defs/links" },
         "open": { "type": "boolean" },
+        "showIf": { "$ref": "#/$defs/showIf" },
+        "actions": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "paths"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+              "label": { "$ref": "#/$defs/text" },
+              "paths": { "type": "array", "items": { "$ref": "#/$defs/path" } },
+              "address": { "$ref": "#/$defs/path" }
+            }
+          }
+        },
         "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
       }
     },
@@ -109,6 +134,11 @@
         "type": { "type": "string" },
         "display": { "type": "string" },
         "readOnly": { "type": "boolean" },
+        "backup": { "type": "boolean" },
+        "showIf": { "$ref": "#/$defs/showIf" },
+        "accept": { "type": "array", "maxItems": 20, "items": { "type": "string" } },
+        "maxBytes": { "type": "integer", "minimum": 1 },
+        "current": { "type": "object", "required": ["name"], "properties": { "name": { "$ref": "#/$defs/text" }, "size": { "type": "integer", "minimum": 0 } } },
         "required": { "type": "boolean" },
         "format": { "enum": ["email", "url", "host", "ipv4", "port"] },
         "error": { "$ref": "#/$defs/longText" },

@@ -7,7 +7,7 @@ Your app describes its own settings as a form, so the server needs no changes an
 1. The user opens a ConfigBridge website on a computer. It shows a QR code.
 2. Your app scans it, shows the server's host name and asks before sending.
 3. Your app uploads an encrypted copy of its settings and the form that describes them.
-4. The user edits and presses Save.
+4. The user edits, presses Save and confirms the list of changes.
 5. Your app collects **only the changes**, asks the user to apply them, stores them and acknowledges.
 
 **The result is never the whole form.** A setting the user did not edit is not sent back, even if your
@@ -227,7 +227,7 @@ A `ConfigBridgeException` from `sendNextStep` with code `cancelled` means the us
 updated later with [UPDATING.md](UPDATING.md):
 
 ```
-ConfigBridge integration level: 6
+ConfigBridge integration level: 10
 ```
 
 **iOS, desktop, web or anything else.** Implement [docs/protocol.md](docs/protocol.md) and check your
